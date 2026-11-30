@@ -108,10 +108,104 @@ export default function FormularioPredicacionPublica({
   const [busquedaPub, setBusquedaPub] = useState<Record<string, string>>({});
   const [abiertoPub, setAbiertoPub] = useState<string | null>(null);
 
-  // Recargar filas cuando cambia la semana
+  // Recargar filas cuando cambia la semana: si ya hay datos guardados, los carga;
+  // si no, arranca con las filas por defecto.
   useEffect(() => {
-    setFilas(filasInicialesSemana(semanaInicio));
-    setFilasSemana2(filasInicialesSemana(moverDias(semanaInicio, 7)));
+    let cancelado = false;
+    const cargar = async () => {
+      const dias = diasDeSemana(semanaInicio).slice(0, 5);
+      const { data } = await supabase
+        .from("predicacion_publica")
+        .select("*")
+        .gte("fecha", dias[0])
+        .lte("fecha", dias[4])
+        .order("fecha", { ascending: true });
+      if (cancelado) return;
+
+      const existentes = (data as any[]) || [];
+      if (existentes.length === 0) {
+        setFilas(filasInicialesSemana(semanaInicio));
+      } else {
+        // Convertir los datos de la DB a filas editables
+        const filasDB: Fila[] = existentes.map((r) => ({
+          clave: nuevaClave(),
+          fecha: r.fecha,
+          dia: DIAS_SEMANA[dias.indexOf(r.fecha)] || "",
+          hora: r.hora || "",
+          publicadores: r.publicadores || [],
+          ubicacion: r.ubicacion || "",
+          retiro: r.retiro || "",
+          es_nota: r.es_nota || false,
+          nota: r.nota || "",
+          id: r.id,
+        }));
+        // Asegurar que cada día tenga al menos las filas por defecto si no hay datos
+        const diasConDatos = new Set(filasDB.map((f) => f.fecha));
+        const filasFinales = [...filasDB];
+        dias.forEach((fecha, idx) => {
+          if (!diasConDatos.has(fecha)) {
+            const dia = DIAS_SEMANA[idx];
+            filasFinales.push(filaVacia(fecha, dia, "09:30 - 11:00"));
+            filasFinales.push(filaVacia(fecha, dia, "09:30 - 11:00"));
+            if (dia !== "Martes") {
+              filasFinales.push(filaVacia(fecha, dia, "17:00 - 18:30"));
+            }
+          }
+        });
+        // Ordenar por fecha y luego por hora
+        filasFinales.sort((a, b) => {
+          if (a.fecha !== b.fecha) return a.fecha.localeCompare(b.fecha);
+          return (a.hora || "").localeCompare(b.hora || "");
+        });
+        setFilas(filasFinales);
+      }
+
+      // Cargar semana siguiente si existe
+      const dias2 = diasDeSemana(moverDias(semanaInicio, 7)).slice(0, 5);
+      const { data: data2 } = await supabase
+        .from("predicacion_publica")
+        .select("*")
+        .gte("fecha", dias2[0])
+        .lte("fecha", dias2[4])
+        .order("fecha", { ascending: true });
+      if (cancelado) return;
+      const existentes2 = (data2 as any[]) || [];
+      if (existentes2.length === 0) {
+        setFilasSemana2(filasInicialesSemana(moverDias(semanaInicio, 7)));
+      } else {
+        const filasDB2: Fila[] = existentes2.map((r) => ({
+          clave: nuevaClave(),
+          fecha: r.fecha,
+          dia: DIAS_SEMANA[dias2.indexOf(r.fecha)] || "",
+          hora: r.hora || "",
+          publicadores: r.publicadores || [],
+          ubicacion: r.ubicacion || "",
+          retiro: r.retiro || "",
+          es_nota: r.es_nota || false,
+          nota: r.nota || "",
+          id: r.id,
+        }));
+        const diasConDatos2 = new Set(filasDB2.map((f) => f.fecha));
+        const filasFinales2 = [...filasDB2];
+        dias2.forEach((fecha, idx) => {
+          if (!diasConDatos2.has(fecha)) {
+            const dia = DIAS_SEMANA[idx];
+            filasFinales2.push(filaVacia(fecha, dia, "09:30 - 11:00"));
+            filasFinales2.push(filaVacia(fecha, dia, "09:30 - 11:00"));
+            if (dia !== "Martes") {
+              filasFinales2.push(filaVacia(fecha, dia, "17:00 - 18:30"));
+            }
+          }
+        });
+        filasFinales2.sort((a, b) => {
+          if (a.fecha !== b.fecha) return a.fecha.localeCompare(b.fecha);
+          return (a.hora || "").localeCompare(b.hora || "");
+        });
+        setFilasSemana2(filasFinales2);
+      }
+    };
+    cargar();
+    return () => { cancelado = true; };
   }, [semanaInicio]);
 
   const participantesActivos = useMemo(
@@ -418,15 +512,25 @@ export default function FormularioPredicacionPublica({
             </div>
           </Campo>
         </div>
-        <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
-          <input
-            type="checkbox"
-            checked={incluirSiguiente}
-            onChange={(e) => setIncluirSiguiente(e.target.checked)}
-            className="h-4 w-4 accent-teal"
-          />
-          Incluir semana siguiente
-        </label>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
+            <input
+              type="checkbox"
+              checked={incluirSiguiente}
+              onChange={(e) => setIncluirSiguiente(e.target.checked)}
+              className="h-4 w-4 accent-teal"
+            />
+            Incluir semana siguiente
+          </label>
+          <a
+            href={`/servicio/predicacion-publica/pdf/semana/${semanaInicio}`}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-linea bg-tarjeta2 px-3 py-1.5 text-sm font-semibold text-suave transition-colors hover:border-teal hover:text-teal"
+          >
+            <FileDown size={15} /> Ver PDF
+          </a>
+        </div>
       </div>
 
       {renderSemana(filas, setFilas, "Semana actual")}
