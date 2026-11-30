@@ -43,6 +43,7 @@ export default function PaginaServicio() {
   const [pestana, setPestana] = useState<Pestana>("territorio");
   const [mes, setMes] = useState(mesDe(hoyClave()));
   const [meses, setMeses] = useState<string[]>([mesDe(hoyClave())]);
+  const [semanaPredicacion, setSemanaPredicacion] = useState<string>(inicioDeSemana(hoyClave()));
 
   const [territorios, setTerritorios] = useState<Territorio[]>([]);
   const [salidas, setSalidas] = useState<SalidaConDetalle[]>([]);
@@ -532,8 +533,8 @@ export default function PaginaServicio() {
           participantes={participantes}
           ubicaciones={ubicaciones}
           retiros={retiros}
-          semanaInicio={inicioDeSemana(mes + "-01")}
-          onCambiarSemana={(f) => setMes(mesDe(f))}
+          semanaInicio={semanaPredicacion}
+          onCambiarSemana={(f) => setSemanaPredicacion(inicioDeSemana(f))}
           onGuardar={async (filas, semanaInicio) => {
             // guardar en DB
             const { error } = await supabase
