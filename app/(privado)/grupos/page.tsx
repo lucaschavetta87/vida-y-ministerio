@@ -63,9 +63,8 @@ export default function PaginaGrupos() {
     });
   }, []);
 
-  if (!datos) return <Panel className="p-10 text-center">Cargando grupos…</Panel>;
-
-  const { grupos, participantes } = datos;
+  const grupos = useMemo(() => datos?.grupos ?? [], [datos]);
+  const participantes = useMemo(() => datos?.participantes ?? [], [datos]);
 
   const mapaGrupos = useMemo(
     () =>
@@ -88,8 +87,23 @@ export default function PaginaGrupos() {
     [participantes],
   );
 
+  const porGrupo = useMemo(() => {
+    const mapa: Record<string, Participante[]> = {};
+    for (const n of GRUPOS) {
+      mapa[n === null ? "sin" : String(n)] = [];
+    }
+    participantes.forEach((p) => {
+      const key = p.grupo ? String(p.grupo) : "sin";
+      if (!mapa[key]) mapa[key] = [];
+      mapa[key].push(p);
+    });
+    return mapa;
+  }, [participantes]);
+
   const nombreDe = (id: string | null) =>
     id ? participantes.find((p) => p.id === id)?.nombre_completo || "—" : "—";
+
+  if (!datos) return <Panel className="p-10 text-center">Cargando grupos…</Panel>;
 
   const cambiarSup = (numero: number, id: string | null) =>
     setSupIds((prev) => ({ ...prev, [numero]: id }));
@@ -150,19 +164,6 @@ export default function PaginaGrupos() {
       await traerDatos().then((d) => setDatos(d));
     }
   };
-
-  const porGrupo = useMemo(() => {
-    const mapa: Record<string, Participante[]> = {};
-    for (const n of GRUPOS) {
-      mapa[n === null ? "sin" : String(n)] = [];
-    }
-    participantes.forEach((p) => {
-      const key = p.grupo ? String(p.grupo) : "sin";
-      if (!mapa[key]) mapa[key] = [];
-      mapa[key].push(p);
-    });
-    return mapa;
-  }, [participantes]);
 
   return (
     <div className="flex flex-col gap-6">
