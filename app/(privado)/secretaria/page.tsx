@@ -63,12 +63,13 @@ interface Datos {
   informes: Informe[];
   marcas: MarcaInforme[];
   mesCerrado: MesCerrado | null;
+  grupos: { numero: number; superintendente_id: string | null; auxiliar_id: string | null }[];
   error: string;
   errorOpcional: string;
 }
 
 async function traerDatos(mes: string): Promise<Datos> {
-  const [p, i, m, c] = await Promise.all([
+  const [p, i, m, c, g] = await Promise.all([
     supabase
       .from("participantes")
       .select("*")
@@ -77,15 +78,17 @@ async function traerDatos(mes: string): Promise<Datos> {
     supabase.from("informes").select("*").eq("mes", mes),
     supabase.from("marcas_informe").select("*").eq("mes", mes),
     supabase.from("informes_meses").select("*").eq("mes", mes).maybeSingle(),
+    supabase.from("grupos").select("*").order("numero"),
   ]);
   return {
     participantes: (p.data as Participante[]) || [],
     informes: (i.data as Informe[]) || [],
     marcas: (m.data as MarcaInforme[]) || [],
     mesCerrado: (c.data as MesCerrado) || null,
+    grupos: (g.data as { numero: number; superintendente_id: string | null; auxiliar_id: string | null }[]) || [],
     // las marcas y el cierre son opcionales: si falta el SQL, la página sigue andando
     error: p.error?.message || i.error?.message || "",
-    errorOpcional: m.error?.message || c.error?.message || "",
+    errorOpcional: m.error?.message || c.error?.message || g.error?.message || "",
   };
 }
 
@@ -101,7 +104,8 @@ export default function PaginaSecretaria() {
   const [errorCarga, setErrorCarga] = useState("");
   const [editando, setEditando] = useState<Editando | null>(null);
   const [filtro, setFiltro] = useState("");
-  const [pestana, setPestana] = useState<"informes" | "asistencias">("informes");
+  const [pestana, setPestana] = useState<"informes" | "asistencias" | "grupos">("informes");
+  const [grupos, setGrupos] = useState<{ numero: number; superintendente_id: string | null; auxiliar_id: string | null }[]>([]);
   /** Persona cuyo año de servicio se está viendo en el modal. */
   const [viendo, setViendo] = useState<Participante | null>(null);
 
@@ -117,6 +121,7 @@ export default function PaginaSecretaria() {
     setInformes(datos.informes);
     setMarcas(datos.marcas);
     setMesCerrado(datos.mesCerrado);
+    setGrupos(datos.grupos);
     setAviso(datos.errorOpcional ? "Falta una parte del SQL (marcas/cierre de mes)." : "");
     setErrorCarga("");
     setCargando(false);
@@ -330,6 +335,7 @@ export default function PaginaSecretaria() {
         [
           { valor: "informes", texto: "Informes", Icono: ClipboardList },
           { valor: "asistencias", texto: "Asistencias a las reuniones", Icono: Users },
+          { valor: "grupos", texto: "Grupos", Icono: Users },
         ] as const
       ).map(({ valor, texto, Icono }) => (
         <button
@@ -355,6 +361,93 @@ export default function PaginaSecretaria() {
         <Titulo>Secretaría</Titulo>
         {tabs}
         <SecretariaAsistencias />
+      </div>
+    );
+  }
+
+  /* ---------------- pestaña grupos ---------------- */
+  if (pestana === "grupos") {
+    // agrupar participantes por grupo
+    const porGrupo: Record<string, Participante[]> = {};
+    for (let n = 1; n <= 6; n++) porGrupo[String(n)] = [];
+    porGrupo["sin"] = [];
+    participantes.forEach((p) => {
+      const key = p.grupo ? String(p.grupo) : "sin";
+      if (!porGrupo[key]) porGrupo[key] = [];
+      porGrupo[key].push(p);
+    });
+
+    const nombreDe = (id: string | null) =>
+      id ? participantes.find((p) => p.id === id)?.nombre_completo || "—" : "—";
+
+    return (
+      <div>
+        <Titulo>Secretaría</Titulo>
+        {tabs}
+        <div className="overflow-x-auto pb-4" style={{ WebkitOverflowScrolling: "touch" }}>
+          <div className="flex gap-4 min-w-max">
+            {[1, 2, 3, 4, 5, 6, null].map((numero) => {
+              const key = numero === null ? "sin" : String(numero);
+              const g = numero !== null ? grupos.find((x) => x.numero === numero) : null;
+              const miembros = porGrupo[key] || [];
+              return (
+                <div
+                  key={key}
+                  className="w-80 shrink-0 rounded-2xl border border-linea bg-tarjeta shadow-sm"
+                >
+                  <div className="rounded-t-2xl border-b border-linea bg-tarjeta2 px-4 py-3">
+                    <h3 className="text-sm font-black tracking-wide">
+                      {numero === null ? "Sin grupo" : `Grupo ${numero}`}
+                    </h3>
+                    <p className="text-xs text-suave">{miembros.length} persona{miembros.length !== 1 ? "s" : ""}</p>
+                    {numero !== null && g && (
+                      <div className="mt-1 text-xs text-suave">
+                        Sup: <span className="font-semibold">{nombreDe(g.superintendente_id)}</span>
+                        {" · "}
+                        Aux: <span className="font-semibold">{nombreDe(g.auxiliar_id)}</span>
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex flex-col gap-2 p-3">
+                    {miembros.length === 0 && (
+                      <p className="text-xs text-suave text-center py-4">Sin personas</p>
+                    )}
+                    {miembros.map((p) => {
+                      const inf = informes.find((i) => i.participante_id === p.id);
+                      const marcado = marcas.some((m) => m.participante_id === p.id);
+                      return (
+                        <div
+                          key={p.id}
+                          className="rounded-xl border border-linea bg-tarjeta2 px-3 py-2"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-semibold truncate">
+                              {p.nombre_completo}
+                            </span>
+                            {inf ? (
+                              <Etiqueta tono={inf.tipo === "PUBLICADOR" ? "neutro" : "teal"}>
+                                {inf.tipo === "PUBLICADOR" ? (inf.participo ? "Sí" : "No") : inf.tipo}
+                              </Etiqueta>
+                            ) : marcado ? (
+                              <Etiqueta tono="verde">Cargado</Etiqueta>
+                            ) : (
+                              <span className="text-xs text-suave">Sin informar</span>
+                            )}
+                          </div>
+                          {inf && inf.tipo !== "PUBLICADOR" && (
+                            <div className="mt-1 text-xs text-suave">
+                              {inf.horas ?? "—"} h · {inf.estudios_biblicos ?? 0} est.
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       </div>
     );
   }

@@ -176,88 +176,103 @@ export default function PaginaUsuarios() {
         </div>
       </div>
 
-      <Panel className="overflow-x-auto">
-        <table className="w-full min-w-[720px] text-sm">
-          <thead>
-            <tr className="border-b border-linea text-left text-[11px] tracking-widest text-suave uppercase">
-              <th className="px-5 py-2.5 font-bold">Usuario</th>
-              <th className="px-5 py-2.5 font-bold">Delegado a</th>
-              <th className="px-5 py-2.5 font-bold">Puede entrar a</th>
-              <th className="px-5 py-2.5 font-bold">Último acceso</th>
-              <th className="px-5 py-2.5 text-right font-bold">Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            {usuarios.length === 0 && (
-              <tr>
-                <td colSpan={5} className="px-5 py-8 text-center text-sm text-suave">
-                  Todavía no creaste ningún usuario. Tocá “Nuevo usuario”.
-                </td>
-              </tr>
-            )}
-            {usuarios.map((u) => (
-              <tr key={u.id} className="border-b border-linea/60">
-                <td className="px-5 py-3">
-                  <div className="flex items-center gap-2">
-                    <UserRound size={15} className="text-suave" />
-                    <span className="font-bold">{u.nombre}</span>
-                    {!u.activo && <Etiqueta tono="rojo">inactivo</Etiqueta>}
+      {usuarios.length === 0 ? (
+        <Panel className="p-8 text-center text-sm text-suave">
+          Todavía no creaste ningún usuario. Tocá “Nuevo usuario”.
+        </Panel>
+      ) : (
+        <div className="overflow-x-auto pb-4" style={{ WebkitOverflowScrolling: "touch" }}>
+          <div className="flex gap-4 min-w-max">
+            {[1, 2, 3, 4, 5, 6, null].map((grupoNum) => {
+              const usuariosDelGrupo = usuarios.filter((u) => {
+                const p = participantes.find((x) => x.id === u.participante_id);
+                if (grupoNum === null) return !p || !p.grupo;
+                return p?.grupo === grupoNum;
+              });
+              return (
+                <div
+                  key={grupoNum === null ? "sin" : `g${grupoNum}`}
+                  className="w-80 shrink-0 rounded-2xl border border-linea bg-tarjeta shadow-sm"
+                >
+                  <div className="rounded-t-2xl border-b border-linea bg-tarjeta2 px-4 py-3">
+                    <h3 className="text-sm font-black tracking-wide">
+                      {grupoNum === null ? "Sin grupo" : `Grupo ${grupoNum}`}
+                    </h3>
+                    <p className="text-xs text-suave">
+                      {usuariosDelGrupo.length} usuario{usuariosDelGrupo.length !== 1 ? "s" : ""}
+                    </p>
                   </div>
-                </td>
-                <td className="px-5 py-3">{nombreDe(u.participante_id)}</td>
-                <td className="px-5 py-3">
-                  <div className="flex flex-wrap gap-1">
-                    {(permisos[u.id] || []).map((p) => (
-                      <Etiqueta key={p} tono="teal">
-                        {PERMISOS.find((x) => x.codigo === p)?.texto || p}
-                      </Etiqueta>
-                    ))}
-                    {!(permisos[u.id] || []).length && (
-                      <span className="text-xs text-suave">sin permisos</span>
+                  <div className="flex flex-col gap-3 p-3">
+                    {usuariosDelGrupo.length === 0 && (
+                      <p className="text-xs text-suave text-center py-4">Sin usuarios</p>
                     )}
+                    {usuariosDelGrupo.map((u) => (
+                      <div
+                        key={u.id}
+                        className="rounded-xl border border-linea bg-tarjeta2 p-3"
+                      >
+                        <div className="flex items-center justify-between gap-2 mb-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <UserRound size={15} className="text-suave shrink-0" />
+                            <span className="font-bold truncate">{u.nombre}</span>
+                          </div>
+                          {!u.activo && <Etiqueta tono="rojo">inactivo</Etiqueta>}
+                        </div>
+                        <div className="text-xs text-suave mb-2">
+                          {nombreDe(u.participante_id)}
+                        </div>
+                        <div className="flex flex-wrap gap-1 mb-2">
+                          {(permisos[u.id] || []).map((p) => (
+                            <Etiqueta key={p} tono="teal">
+                              {PERMISOS.find((x) => x.codigo === p)?.texto || p}
+                            </Etiqueta>
+                          ))}
+                          {!(permisos[u.id] || []).length && (
+                            <span className="text-xs text-suave">sin permisos</span>
+                          )}
+                        </div>
+                        <div className="text-xs text-suave mb-2">
+                          Último acceso: {u.ultimo_acceso ? new Date(u.ultimo_acceso).toLocaleDateString("es-AR") : "nunca"}
+                        </div>
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            onClick={() => alternarActivo(u)}
+                            className="cursor-pointer rounded-lg border border-linea px-2.5 py-1.5 text-xs font-semibold text-suave transition-colors hover:border-suave hover:text-teal"
+                          >
+                            {u.activo ? "Desactivar" : "Activar"}
+                          </button>
+                          <button
+                            onClick={() => resetearClave(u)}
+                            className="cursor-pointer rounded-lg border border-linea p-2 text-suave transition-colors hover:border-suave hover:text-teal"
+                            title="Resetear contraseña"
+                          >
+                            <KeyRound size={14} />
+                          </button>
+                          <button
+                            onClick={() => setEditando(u)}
+                            className="cursor-pointer rounded-lg border border-linea p-2 text-suave transition-colors hover:border-suave hover:text-teal"
+                            title="Editar"
+                          >
+                            <Pencil size={14} />
+                          </button>
+                          <button
+                            onClick={() => borrar(u)}
+                            className="cursor-pointer rounded-lg border border-linea p-2 text-suave transition-colors hover:border-suave hover:text-rojo"
+                            title="Borrar"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                </td>
-                <td className="px-5 py-3 text-xs text-suave">
-                  {u.ultimo_acceso
-                    ? new Date(u.ultimo_acceso).toLocaleDateString("es-AR")
-                    : "nunca"}
-                </td>
-                <td className="px-5 py-3">
-                  <div className="flex items-center justify-end gap-2">
-                    <button
-                      onClick={() => alternarActivo(u)}
-                      className="cursor-pointer rounded-lg border border-linea px-2.5 py-1.5 text-xs font-semibold text-suave transition-colors hover:border-suave hover:text-teal"
-                    >
-                      {u.activo ? "Desactivar" : "Activar"}
-                    </button>
-                    <button
-                      onClick={() => resetearClave(u)}
-                      className="cursor-pointer rounded-lg border border-linea p-2 text-suave transition-colors hover:border-suave hover:text-teal"
-                      title="Resetear contraseña"
-                    >
-                      <KeyRound size={14} />
-                    </button>
-                    <button
-                      onClick={() => setEditando(u)}
-                      className="cursor-pointer rounded-lg border border-linea p-2 text-suave transition-colors hover:border-suave hover:text-teal"
-                      title="Editar"
-                    >
-                      <Pencil size={14} />
-                    </button>
-                    <button
-                      onClick={() => borrar(u)}
-                      className="cursor-pointer rounded-lg border border-linea p-2 text-suave transition-colors hover:border-rojo hover:text-rojo"
-                      title="Borrar"
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </Panel>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
 
       {credenciales && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
