@@ -147,7 +147,7 @@ export default function PdfPredicacionPublica({
               </thead>
               <tbody>
                 {dias.map((fecha, i) => {
-                  const turnosDelDia = turnos.filter((t) => t.fecha === fecha);
+                  const turnosDelDia = turnos.filter((t) => t.fecha === fecha && (t.es_nota || t.hora || t.ubicacion || (t.publicadores && t.publicadores.length > 0)));
                   const esFeriado = turnosDelDia.some((t) => t.es_nota);
                   if (esFeriado) {
                     const nota = turnosDelDia.find((t) => t.es_nota)?.nota || "FERIADO";

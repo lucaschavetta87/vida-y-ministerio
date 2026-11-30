@@ -74,8 +74,9 @@ function filasInicialesSemana(semanaInicio: string): Fila[] {
   dias.forEach((fecha, idx) => {
     const dia = DIAS_SEMANA[idx];
     filas.push(filaVacia(fecha, dia, "09:30 - 11:00"));
+    filas.push(filaVacia(fecha, dia, "09:30 - 11:00"));
     if (dia !== "Martes") {
-      filas.push(filaVacia(fecha, dia, "17:00 - 19:30"));
+      filas.push(filaVacia(fecha, dia, "17:00 - 18:30"));
     }
   });
   return filas;
@@ -194,7 +195,10 @@ export default function FormularioPredicacionPublica({
       setAviso("Máximo 3 publicadores por turno.");
       return;
     }
-    const todasFilas = incluirSiguiente ? [...filas, ...filasSemana2] : filas;
+    // Solo guardar filas que tengan datos (hora, ubicacion o publicadores)
+    const tieneDatos = (f: Fila) =>
+      f.es_nota || f.hora.trim() !== "" || f.ubicacion.trim() !== "" || f.publicadores.length > 0;
+    const todasFilas = (incluirSiguiente ? [...filas, ...filasSemana2] : filas).filter(tieneDatos);
     await onGuardar(todasFilas, semanaInicio);
   };
 

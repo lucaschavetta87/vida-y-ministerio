@@ -27,6 +27,10 @@ create table if not exists predicacion_ubicaciones (
   orden int default 0
 );
 
+-- Unique constraints to prevent duplicates
+alter table predicacion_ubicaciones add constraint if not exists predicacion_ubicaciones_nombre_unique unique (nombre);
+alter table predicacion_retiro add constraint if not exists predicacion_retiro_nombre_unique unique (nombre);
+
 -- Sembrar ubicaciones por defecto
 insert into predicacion_ubicaciones (nombre, orden) values
   ('Mercado Cooperativo', 1),
@@ -35,7 +39,7 @@ insert into predicacion_ubicaciones (nombre, orden) values
   ('Centro Salud Nº17', 4),
   ('Farmacia del Plata', 5),
   ('Farmacia Teruya', 6)
-on conflict do nothing;
+on conflict (nombre) do nothing;
 
 -- 3) Tabla de retiros (config, editables)
 create table if not exists predicacion_retiro (
@@ -44,6 +48,8 @@ create table if not exists predicacion_retiro (
   orden int default 0
 );
 
+alter table predicacion_retiro add constraint if not exists predicacion_retiro_nombre_unique unique (nombre);
+
 -- Sembrar retiros por defecto
 insert into predicacion_retiro (nombre, orden) values
   ('Flia. Chavetta', 1),
@@ -51,7 +57,7 @@ insert into predicacion_retiro (nombre, orden) values
   ('Flia. Garcia', 3),
   ('Flia Aciar', 4),
   ('Olga Vera', 5)
-on conflict do nothing;
+on conflict (nombre) do nothing;
 
 -- 4) RLS
 alter table predicacion_publica enable row level security;
