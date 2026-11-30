@@ -12,13 +12,14 @@ import ActividadDelAnio from "@/components/ActividadDelAnio";
 import MapaTerritorioPdf from "@/components/MapaTerritorioPdf";
 import PaginaPdfReunion from "@/app/(privado)/reunion/pdf/[id]/page";
 import PdfAsignacionesMecanicas from "@/app/(privado)/asignaciones-mecanicas/pdf/[reunionId]/page";
+import PdfPredicacionPublica from "@/app/(privado)/servicio/predicacion-publica/pdf/semana/[fecha]/page";
 import { estadoDeTerritorios, type Territorio } from "@/lib/territorios";
 import type { Grupo, Participante } from "@/lib/tipos";
 
 export default function MiEspacioPage() {
   const [participante, setParticipante] = useState<Participante | null>(null);
   const [cargando, setCargando] = useState(true);
-  const [reunionActual, setReunionActual] = useState<{ id: string; titulo: string } | null>(null);
+  const [reunionActual, setReunionActual] = useState<{ id: string; titulo: string; fecha_inicio: string } | null>(null);
   const [archivoActual, setArchivoActual] = useState<string | null>(null);
   const [territorios, setTerritorios] = useState<Territorio[]>([]);
   const [colores, setColores] = useState<Record<number, any>>({});
@@ -512,6 +513,9 @@ export default function MiEspacioPage() {
             </div>
             <div className="overflow-x-auto rounded-xl border border-linea bg-white p-2" style={{ WebkitOverflowScrolling: "touch" }}>
               <PdfAsignacionesMecanicas reunionId={reunionActual.id} soloLectura />
+            </div>
+            <div className="overflow-hidden rounded-xl border border-linea bg-white p-2">
+              <PdfPredicacionPublica fecha={reunionActual ? reunionActual.fecha_inicio : undefined} soloLectura />
             </div>
           </div>
         ) : (

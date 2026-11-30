@@ -15,6 +15,7 @@ import {
 import MapaTerritorios, { LeyendaMapa } from "@/components/MapaTerritorios";
 import PanelTerritoriosPersonales from "@/components/PanelTerritoriosPersonales";
 import FormularioSalidas from "@/components/FormularioSalidas";
+import FormularioPredicacionPublica from "@/components/FormularioPredicacionPublica";
 import { Boton, Campo, Etiqueta, Modal, Panel, Select, Textarea, Titulo } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
@@ -34,8 +35,9 @@ import {
 } from "@/lib/territorios";
 import type { Participante } from "@/lib/tipos";
 import { etiquetaMes, mesActual } from "@/lib/informes";
+import { moverDias, inicioDeSemana } from "@/lib/planilla";
 
-type Pestana = "territorio" | "salidas" | "personales";
+type Pestana = "territorio" | "salidas" | "personales" | "predicacion-publica";
 
 export default function PaginaServicio() {
   const [pestana, setPestana] = useState<Pestana>("territorio");
@@ -45,6 +47,8 @@ export default function PaginaServicio() {
   const [territorios, setTerritorios] = useState<Territorio[]>([]);
   const [salidas, setSalidas] = useState<SalidaConDetalle[]>([]);
   const [participantes, setParticipantes] = useState<Participante[]>([]);
+  const [ubicaciones, setUbicaciones] = useState<{ id: string; nombre: string; orden: number }[]>([]);
+  const [retiros, setRetiros] = useState<{ id: string; nombre: string; orden: number }[]>([]);
   const [cargando, setCargando] = useState(true);
   const [aviso, setAviso] = useState("");
   const [editandoTerritorios, setEditandoTerritorios] = useState(false);
@@ -151,9 +155,13 @@ export default function PaginaServicio() {
       cargarArchivo(),
       supabase.from("participantes").select("*"),
       supabase.from("territorios_personales").select("publicador_id, territorio_numero"),
-    ]).then(([, , , p, pe]) => {
+      supabase.from("predicacion_ubicaciones").select("*").order("orden"),
+      supabase.from("predicacion_retiro").select("*").order("orden"),
+    ]).then(([, , , p, pe, u, r]) => {
       const personas = (p.data as Participante[]) || [];
       setParticipantes(personas);
+      setUbicaciones((u.data as { id: string; nombre: string; orden: number }[]) || []);
+      setRetiros((r.data as { id: string; nombre: string; orden: number }[]) || []);
       const mapa: Record<number, string> = {};
       (
         (pe.data as { publicador_id: string; territorio_numero: number }[]) || []
@@ -269,6 +277,7 @@ export default function PaginaServicio() {
           { valor: "territorio", texto: "Territorio", Icono: MapPin },
           { valor: "salidas", texto: "Salidas al ministerio", Icono: CalendarRange },
           { valor: "personales", texto: "Territorios personales", Icono: NotebookPen },
+          { valor: "predicacion-publica", texto: "Predicación Pública", Icono: CalendarRange },
         ] as const
       ).map(({ valor, texto, Icono }) => (
         <button
@@ -509,6 +518,45 @@ export default function PaginaServicio() {
         <PanelTerritoriosPersonales
           participantes={participantes}
           territorios={territorios}
+        />
+      </div>
+    );
+
+  /* ---------------- pestaña predicación pública ---------------- */
+  if ((pestana as string) === "predicacion-publica")
+    return (
+      <div>
+        <Titulo>Servicio</Titulo>
+        {tabs}
+        <FormularioPredicacionPublica
+          participantes={participantes}
+          ubicaciones={ubicaciones}
+          retiros={retiros}
+          semanaInicio={inicioDeSemana(mes + "-01")}
+          onCambiarSemana={(f) => setMes(mesDe(f))}
+          onGuardar={async (filas, semanaInicio) => {
+            // guardar en DB
+            const { error } = await supabase
+              .from("predicacion_publica")
+              .delete()
+              .gte("fecha", semanaInicio)
+              .lte("fecha", moverDias(semanaInicio, 6));
+            if (error) { setAviso(error.message); return; }
+            const rows = filas.map((f) => ({
+              fecha: f.fecha,
+              semana_inicio: semanaInicio,
+              hora: f.hora || null,
+              ubicacion: f.ubicacion || null,
+              retiro: f.retiro || null,
+              publicadores: f.publicadores.length ? f.publicadores : null,
+              es_nota: f.es_nota,
+              nota: f.nota || null,
+            }));
+            const { error: e2 } = await supabase.from("predicacion_publica").insert(rows);
+            if (e2) setAviso(e2.message);
+            else setAviso("Predicación pública guardada.");
+          }}
+          guardando={false}
         />
       </div>
     );

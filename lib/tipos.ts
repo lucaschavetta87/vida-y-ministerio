@@ -89,6 +89,32 @@ export interface Grupo {
   actualizado_en?: string;
 }
 
+export interface PredicacionPublica {
+  id?: string;
+  fecha: string;
+  semana_inicio: string;
+  hora: string | null;
+  ubicacion: string | null;
+  retiro: string | null;
+  publicadores: string[] | null;
+  es_nota: boolean;
+  nota: string | null;
+  creado_en?: string;
+  actualizado_en?: string;
+}
+
+export interface PredicacionUbicacion {
+  id: string;
+  nombre: string;
+  orden: number;
+}
+
+export interface PredicacionRetiro {
+  id: string;
+  nombre: string;
+  orden: number;
+}
+
 export interface Rol {
   id: string;
   nombre: string;
