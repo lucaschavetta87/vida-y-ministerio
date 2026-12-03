@@ -193,7 +193,7 @@ export default function CamposInforme({
       {borrador.tipo === "PUBLICADOR" && (
         <div>
           <span className="mb-2 block text-[11px] font-bold tracking-widest text-suave uppercase">
-            ¿Participaste en la reunión este mes?
+            ¿Participaste en la actividad este mes?
           </span>
           <div className="grid gap-2.5 sm:grid-cols-2">
             <Opcion
