@@ -176,6 +176,8 @@ export default function PaginaReunion() {
   });
   const [lectura, setLectura] = useState<ResultadoLectura | null>(null);
   const [terceroAbierto, setTerceroAbierto] = useState<string | null>(null);
+  /** partes donde se destildó el filtro y se muestran todos los activos */
+  const [mostrarTodos, setMostrarTodos] = useState<Set<string>>(new Set());
   const archivoRef = useRef<HTMLInputElement>(null);
   const hoy = hoyISO();
 
@@ -347,8 +349,20 @@ export default function PaginaReunion() {
   );
 
   const candidatosDe = useCallback(
-    (parte: ReunionParte) => candidatosPorRol(parte.role_id),
-    [candidatosPorRol],
+    (parte: ReunionParte, todos = false): Participante[] => {
+      if (!parte.role_id) return activos;
+      const rol = roles.find((r) => r.id === parte.role_id);
+      if (!rol) return activos;
+      if (todos) {
+        // sin exigir género ni tener el rol tildado: solo respeta la
+        // clasificación propia del rol (por ejemplo, presidente)
+        return activos.filter((p) =>
+          rolAdmiteClasificacion(rol, p.clasificacion),
+        );
+      }
+      return candidatosPorRol(parte.role_id);
+    },
+    [activos, candidatosPorRol, roles],
   );
 
   const ocupadosEn = useCallback(
@@ -721,12 +735,49 @@ export default function PaginaReunion() {
 
   const railDe = (parte: ReunionParte) => {
     const rol = roles.find((r) => r.id === parte.role_id);
-    const candidatos = candidatosDe(parte);
+    const todos = mostrarTodos.has(parte.id);
+    const candidatos = candidatosDe(parte, todos);
     const ocupados = ocupadosEn(parte.id);
     const ids = parte.participante_ids || [];
     const deA = esDeA(parte);
     const esEstudio = rolEstudio !== undefined && parte.role_id === rolEstudio.id;
     const duplicados = ids.filter((id) => ocupados[id]);
+    const esSeamos = parte.seccion === MULTI_SECCION;
+
+    const asistencia = ids
+      .map((id) => {
+        const persona = participantes.find((p) => p.id === id);
+        if (!persona || !rol) return null;
+        const tieneRol = participanteRoles.some(
+          (a) => a.participante_id === id && a.role_id === rol.id,
+        );
+        const generoOk = rol.generos_permitidos.includes(persona.genero);
+        const avisos: string[] = [];
+        if (!generoOk) {
+          avisos.push(
+            `El rol “${rol.nombre}” no está habilitado para ${persona.genero.toLowerCase()}.`,
+          );
+        }
+        if (!tieneRol) {
+          avisos.push(
+            `${persona.nombre_completo} no tiene tildado el rol “${rol.nombre}” en su ficha.`,
+          );
+        }
+        return avisos.length
+          ? { id, nombre: persona.nombre_completo, avisos }
+          : null;
+      })
+      .filter((x): x is { id: string; nombre: string; avisos: string[] } =>
+        Boolean(x),
+      );
+
+    const alternarMostrarTodos = () =>
+      setMostrarTodos((prev) => {
+        const n = new Set(prev);
+        if (n.has(parte.id)) n.delete(parte.id);
+        else n.add(parte.id);
+        return n;
+      });
 
     const buscar = (
       valor: string | null,
@@ -747,7 +798,11 @@ export default function PaginaReunion() {
         ocupados={ocupados}
         placeholder={placeholder}
         vacioTexto={
-          rol ? "Nadie tiene ese rol tildado aún" : "No hay participantes activos"
+          !rol
+            ? "No hay participantes activos"
+            : todos
+              ? "No hay participantes activos"
+              : "Nadie tiene ese rol tildado aún. Probá con “Mostrar todos”."
         }
       />
     );
@@ -769,6 +824,45 @@ export default function PaginaReunion() {
             {rol ? rol.nombre : "sin rol"}
           </Etiqueta>
         </div>
+
+        {(esSeamos || rol) && (
+          <div className="mb-2 flex flex-col gap-2 rounded-lg border border-dashed border-linea bg-tarjeta2 px-2.5 py-2">
+            {esSeamos && (
+              <label className="flex items-center gap-2">
+                <span className="shrink-0 text-[10px] font-black tracking-widest text-suave uppercase">
+                  Rol
+                </span>
+                <Select
+                  value={parte.role_id || ""}
+                  onChange={(e) =>
+                    persistirParte(parte.id, { role_id: e.target.value || null })
+                  }
+                  className="w-auto flex-1 py-1 text-xs"
+                >
+                  <option value="">Todos los participantes</option>
+                  {roles
+                    .filter((r) => r.activo)
+                    .map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.nombre}
+                      </option>
+                    ))}
+                </Select>
+              </label>
+            )}
+            {rol && (
+              <label className="flex cursor-pointer items-center gap-2 text-[11px] text-suave">
+                <input
+                  type="checkbox"
+                  checked={todos}
+                  onChange={alternarMostrarTodos}
+                  className="h-3.5 w-3.5 accent-teal"
+                />
+                Mostrar todos (sin importar género ni rol tildado)
+              </label>
+            )}
+          </div>
+        )}
 
         {deA ? (
           <div className="flex flex-col gap-3">
@@ -881,6 +975,21 @@ export default function PaginaReunion() {
           <p key={id} className="mt-1 text-[11px] text-gold">
             {nombres[id]} también está en “{ocupados[id]}”
           </p>
+        ))}
+        {asistencia.map((a) => (
+          <div
+            key={a.id}
+            className="mt-2 rounded-lg border border-gold/40 bg-gold/10 px-2.5 py-2 text-[11px] text-gold"
+          >
+            <div className="flex items-start gap-1.5">
+              <AlertTriangle size={13} className="mt-0.5 shrink-0" />
+              <div className="flex flex-col gap-0.5">
+                {a.avisos.map((aviso) => (
+                  <span key={aviso}>{aviso}</span>
+                ))}
+              </div>
+            </div>
+          </div>
         ))}
         {!parte.role_id && (
           <p className="mt-1 text-[11px] text-suave">
