@@ -320,10 +320,6 @@ export default function PaginaReunion() {
     () => participantes.filter((p) => p.activo),
     [participantes],
   );
-  const hombresActivos = useMemo(
-    () => activos.filter((p) => p.genero === "HOMBRE"),
-    [activos],
-  );
 
   const asignadas = partes.filter((p) => (p.participante_ids || []).length > 0)
     .length;
@@ -390,6 +386,29 @@ export default function PaginaReunion() {
   );
   const rolEstudio = roles.find((r) => r.slug === "estudio");
   const rolLectura = roles.find((r) => r.slug === "lectura");
+  const rolesLectura = useMemo(
+    () => roles.filter((r) => r.slug === "lector" || r.slug === "lectura"),
+    [roles],
+  );
+
+  /**
+   * Lectores del Estudio bíblico: todos los hombres activos y, además,
+   * los niños que tengan tildado el rol "Lector Estudio Bíblico" o
+   * "Lectura de la Biblia" en su ficha. Sin ese rol, un niño no aparece.
+   */
+  const lectoresActivos = useMemo(() => {
+    const idsRol = new Set(rolesLectura.map((r) => r.id));
+    const conRol = new Set(
+      participanteRoles
+        .filter((a) => idsRol.has(a.role_id))
+        .map((a) => a.participante_id),
+    );
+    return activos.filter(
+      (p) =>
+        p.genero === "HOMBRE" ||
+        (p.genero === "NIÑO" && conRol.has(p.id)),
+    );
+  }, [activos, participanteRoles, rolesLectura]);
   const partesPresidente = useMemo(
     () =>
       rolPresidente
@@ -955,7 +974,7 @@ export default function PaginaReunion() {
               Lector
             </span>
             <BuscadorParticipante
-              candidatos={hombresActivos}
+              candidatos={lectoresActivos}
               nombres={nombres}
               historial={historialVisible}
               proximas={proximas}
@@ -964,10 +983,12 @@ export default function PaginaReunion() {
               onChange={(id) => asignarLector(parte, id)}
               ocupados={ocupados}
               placeholder="Buscar lector…"
-              vacioTexto="No hay hombres activos"
+              vacioTexto="No hay hombres ni niños habilitados como lector"
             />
             <p className="mt-1 text-[11px] text-suave">
-              Lee en voz alta las citas del Estudio bíblico. Solo para hombres.
+              Lee en voz alta las citas del Estudio bíblico. Hombres activos y
+              niños con un rol de lectura tildado en su ficha (“Lector Estudio
+              Bíblico” o “Lectura de la Biblia”).
             </p>
           </div>
         )}
