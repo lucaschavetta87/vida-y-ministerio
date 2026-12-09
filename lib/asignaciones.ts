@@ -1,8 +1,9 @@
 import type { Participante, ReunionParte } from "./tipos";
 
 /* ============================================================
-   Asignaciones para la reunión: una imagen por persona, con el
-   formato de "asignacion.jpeg".
+   Asignaciones para la reunión: una imagen por tema, con el
+   formato de "asignacion.jpeg". En los temas de a pares va el
+   titular y el ayudante en la misma imagen.
    ============================================================ */
 
 export const NOTA_ESTUDIANTE =
@@ -73,10 +74,10 @@ export function esTemaDeAsignacion(p: ReunionParte): boolean {
   return /lectura de la biblia/i.test(p.titulo);
 }
 
-/** Una imagen a generar. */
+/** Una imagen a generar (una por tema). */
 export interface AsignacionImagen {
   clave: string;
-  /** id del participante al que se le manda */
+  /** id del titular del tema */
   participanteId: string;
   nombre: string;
   /** nombre del otro, si el tema es de a pares */
@@ -115,18 +116,18 @@ export function armarAsignaciones({
       const titulo = p.titulo.replace(/^\d+\.?\s*/, "");
       const intervencion = `${numeroDe(p)}. ${titulo}`;
 
-      gente.forEach((id) => {
-        const otro = gente.length > 1 ? gente.find((x) => x !== id) : null;
-        salida.push({
-          clave: `${p.id}-${id}`,
-          participanteId: id,
-          nombre: nombreDe(id),
-          ayudante: otro ? nombreDe(otro) : null,
-          numero: String(numeroDe(p)),
-          titulo,
-          fecha,
-          intervencion,
-        });
+      // una sola imagen por tema: el titular y, si hay, el ayudante
+      const titular = gente[0];
+      const ayudante = gente[1] || null;
+      salida.push({
+        clave: p.id,
+        participanteId: titular,
+        nombre: nombreDe(titular),
+        ayudante: ayudante ? nombreDe(ayudante) : null,
+        numero: String(numeroDe(p)),
+        titulo,
+        fecha,
+        intervencion,
       });
     });
 

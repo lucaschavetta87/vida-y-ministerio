@@ -149,8 +149,9 @@ export default function PaginaAsignaciones() {
           Asignaciones · {reunion.titulo}
         </h1>
         <p className="mt-1 text-sm text-suave">
-          Se generó una imagen por persona para la Lectura de la Biblia y para cada tema de
-          Seamos mejores maestros. Bajalas y mandalas por WhatsApp, o imprimilas.
+          Se genera una sola imagen por tema (la Lectura de la Biblia y cada tema de
+          Seamos mejores maestros), con el titular y el ayudante. Bajalas y mandalas por
+          WhatsApp, o imprimilas.
         </p>
       </header>
 
