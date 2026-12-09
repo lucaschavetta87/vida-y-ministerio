@@ -143,6 +143,9 @@ export default function FormularioSalidas({
   const [aviso, setAviso] = useState("");
   const [editandoConfig, setEditandoConfig] = useState(false);
   const [viendoS13, setViendoS13] = useState(false);
+  /** Semana de visita del superintendente de circuito */
+  const [visitaSemana, setVisitaSemana] = useState(false);
+  const [superintendente, setSuperintendente] = useState("");
 
   const semana = useMemo(() => diasDeSemana(ancla), [ancla]);
 
@@ -236,6 +239,17 @@ export default function FormularioSalidas({
     setPersonales(mapa);
   }, [participantes]);
 
+  /** Lee si la semana es visita del superintendente de circuito. */
+  const cargarVisita = useCallback(async (fecha: string) => {
+    const { data } = await supabase
+      .from("reuniones")
+      .select("visita_circuito, visita_superintendente_nombre")
+      .eq("fecha_inicio", inicioDeSemana(fecha))
+      .maybeSingle();
+    setVisitaSemana(!!data?.visita_circuito);
+    setSuperintendente(data?.visita_superintendente_nombre || "");
+  }, []);
+
   useEffect(() => {
     setCargando(true);
     Promise.all([
@@ -243,9 +257,29 @@ export default function FormularioSalidas({
       cargarConfig(),
       cargarTerritorios(),
       cargarPersonales(),
+      cargarVisita(ancla),
     ]).then(() => setCargando(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ancla]);
+
+  /** Pone el nombre del superintendente en las filas con datos y sin conductor. */
+  const completarConductores = () => {
+    const nombre = superintendente.trim();
+    if (!nombre) return;
+    setFilas((prev) =>
+      prev.map((f) => {
+        if (f.es_nota) return f;
+        if (f.conductor_id || f.conductor_texto.trim()) return f;
+        const tieneContenido = !!(
+          f.hora.trim() ||
+          f.ubicacion.trim() ||
+          f.territorios.trim()
+        );
+        return tieneContenido ? { ...f, conductor_texto: nombre } : f;
+      }),
+    );
+    setSucio(true);
+  };
 
   /**
    * Cuando la salida se carga desde /territorios en otra pestaña,
@@ -460,6 +494,28 @@ export default function FormularioSalidas({
             </Boton>
           </div>
         </div>
+
+        {visitaSemana && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal/40 bg-teal/5 px-4 py-3">
+            <div>
+              <p className="text-sm font-black tracking-wide text-teal uppercase">
+                Visita del Superintendente de Circuito
+              </p>
+              <p className="text-xs text-suave">
+                {superintendente || "Semana de visita"}
+              </p>
+            </div>
+            {superintendente && (
+              <Boton
+                variante="secundario"
+                onClick={completarConductores}
+                title="Completa el conductor de las filas que ya tienen datos y están sin conductor"
+              >
+                Completar conductores con {superintendente}
+              </Boton>
+            )}
+          </div>
+        )}
 
         {editandoConfig && (
           <Panel className="mb-4 bg-tarjeta2 p-4">

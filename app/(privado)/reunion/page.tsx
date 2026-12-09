@@ -20,6 +20,7 @@ import {
   Music,
   Pencil,
   Plus,
+  Star,
   Trash2,
   Wheat,
 } from "lucide-react";
@@ -77,6 +78,8 @@ function traducirError(msg: string): string {
     return "Falta la migración: pegá supabase/migracion_v3.sql en el SQL Editor de Supabase.";
   if (/participante_ids/.test(msg || ""))
     return "Falta la migración: pegá supabase/migracion_v2.sql en el SQL Editor de Supabase.";
+  if (/visita_/.test(msg || ""))
+    return "Falta la migración: pegá supabase/migracion_v22.sql en el SQL Editor de Supabase.";
   return msg;
 }
 
@@ -309,6 +312,36 @@ export default function PaginaReunion() {
   }, [reunionId]);
 
   const reunion = reuniones.find((r) => r.id === reunionId) || null;
+
+  /** Último tema de “Nuestra vida cristiana” (el Estudio bíblico). */
+  const ultimoItemNvcId = useMemo(() => {
+    const items = partes
+      .filter((p) => p.seccion === "NUESTRA VIDA CRISTIANA" && p.tipo === "item")
+      .sort((a, b) => a.orden - b.orden);
+    return items.length ? items[items.length - 1].id : null;
+  }, [partes]);
+
+  /** Guarda los datos de la semana de visita del superintendente de circuito. */
+  const editarVisitaLocal = (cambios: Partial<Reunion>) =>
+    setReuniones((prev) =>
+      prev.map((r) => (r.id === reunionId ? { ...r, ...cambios } : r)),
+    );
+
+  const guardarVisita = async (cambios: Partial<Reunion>) => {
+    if (!reunionId) return;
+    editarVisitaLocal(cambios);
+    setEstado("guardando");
+    const { error } = await supabase
+      .from("reuniones")
+      .update(cambios)
+      .eq("id", reunionId);
+    if (error) {
+      setEstado("error");
+      setError(traducirError(error.message));
+    } else {
+      setEstado("guardado");
+    }
+  };
 
   const nombres = useMemo(() => {
     const mapa: Record<string, string> = {};
@@ -1361,6 +1394,9 @@ export default function PaginaReunion() {
             {reunion?.wol_doc_id && (
               <Etiqueta tono="neutro">del PDF</Etiqueta>
             )}
+            {reunion?.visita_circuito && (
+              <Etiqueta tono="teal">visita del superintendente</Etiqueta>
+            )}
           </p>
         </div>
 
@@ -1370,6 +1406,16 @@ export default function PaginaReunion() {
             {estado === "guardado" && <span className="text-verde">Guardado ✓</span>}
             {estado === "error" && <span className="text-rojo">Error al guardar</span>}
           </span>
+          <Boton
+            variante={reunion?.visita_circuito ? "primario" : "secundario"}
+            onClick={() =>
+              guardarVisita({ visita_circuito: !reunion?.visita_circuito })
+            }
+            title="Marca esta semana como visita del superintendente de circuito"
+          >
+            <Star size={15} />
+            {reunion?.visita_circuito ? "Visita activa" : "Semana de visita"}
+          </Boton>
           <Boton
             variante="secundario"
             onClick={() => archivoRef.current?.click()}
@@ -1517,6 +1563,56 @@ export default function PaginaReunion() {
         <p className="mb-4 rounded-xl border border-rojo/40 bg-rojo/10 px-3 py-2 text-sm text-rojo">
           {error}
         </p>
+      )}
+
+      {reunion?.visita_circuito && (
+        <Panel className="mb-4 border-teal/40 p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-sm font-black tracking-wide text-teal uppercase">
+              <Star size={16} /> Visita del Superintendente de Circuito
+            </h2>
+            <Etiqueta tono="teal">esta semana</Etiqueta>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Campo label="Título del discurso (reemplaza al Estudio bíblico)">
+              <Input
+                value={reunion.visita_discurso_titulo || ""}
+                onChange={(e) =>
+                  editarVisitaLocal({ visita_discurso_titulo: e.target.value })
+                }
+                onBlur={() =>
+                  guardarVisita({
+                    visita_discurso_titulo:
+                      reunion.visita_discurso_titulo || null,
+                  })
+                }
+                placeholder="Ej: La esperanza que nos sostiene"
+              />
+            </Campo>
+            <Campo label="Superintendente de circuito">
+              <Input
+                value={reunion.visita_superintendente_nombre || ""}
+                onChange={(e) =>
+                  editarVisitaLocal({
+                    visita_superintendente_nombre: e.target.value,
+                  })
+                }
+                onBlur={() =>
+                  guardarVisita({
+                    visita_superintendente_nombre:
+                      reunion.visita_superintendente_nombre || null,
+                  })
+                }
+                placeholder="Nombre del superintendente"
+              />
+            </Campo>
+          </div>
+          <p className="mt-2 text-[11px] text-suave">
+            El último tema de “Nuestra vida cristiana” pasa a ser un discurso y
+            deja de mostrarse el lector. El PDF de la reunión, las asignaciones
+            mecánicas y las salidas de esta semana muestran el aviso de visita.
+          </p>
+        </Panel>
       )}
 
       {cargandoPartes ? (
@@ -1700,6 +1796,35 @@ export default function PaginaReunion() {
                         <Music size={20} className="shrink-0" />
                         {lineaItems(grupo.items)}
                       </p>
+                    </FilaGuia>
+                  ) : reunion?.visita_circuito &&
+                    grupo.items[0].id === ultimoItemNvcId ? (
+                    <FilaGuia
+                      key={grupo.items[0].id}
+                      className="mt-5"
+                    >
+                      <div className="max-w-[46rem]">
+                        <div className="flex flex-wrap items-center gap-3">
+                          <h3 className={cn("text-base font-bold", meta.color)}>
+                            Discurso
+                            {reunion.visita_discurso_titulo
+                              ? `: ${reunion.visita_discurso_titulo}`
+                              : ""}
+                          </h3>
+                          <Etiqueta tono="teal">visita</Etiqueta>
+                        </div>
+                        <p className="mt-1 pl-5 text-sm text-suave">
+                          Superintendente de circuito:{" "}
+                          <span className="font-semibold text-texto">
+                            {reunion.visita_superintendente_nombre || "—"}
+                          </span>
+                        </p>
+                        <p className="mt-1 pl-5 text-[11px] text-suave">
+                          Reemplaza al Estudio bíblico de la congregación.
+                          Editá el título y el nombre en el panel de la
+                          visita, arriba.
+                        </p>
+                      </div>
                     </FilaGuia>
                   ) : (
                     <FilaGuia

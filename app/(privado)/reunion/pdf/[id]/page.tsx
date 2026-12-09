@@ -146,6 +146,14 @@ export default function PaginaPdfReunion({
     return mapa;
   }, [participantes]);
 
+  /** Último tema de “Nuestra vida cristiana” (el Estudio bíblico). */
+  const ultimoItemNvcId = useMemo(() => {
+    const items = partes
+      .filter((p) => p.seccion === "NUESTRA VIDA CRISTIANA" && p.tipo === "item")
+      .sort((a, b) => a.orden - b.orden);
+    return items.length ? items[items.length - 1].id : null;
+  }, [partes]);
+
   const nombreDe = (id: string | null | undefined) =>
     id ? nombres[id] || "—" : null;
 
@@ -299,6 +307,11 @@ export default function PaginaPdfReunion({
             </p>
           </div>
         </div>
+        {reunion.visita_circuito && (
+          <p className="mt-2 inline-block rounded-sm bg-teal px-2 py-0.5 text-sm font-black tracking-wide text-white uppercase">
+            Visita del Superintendente de Circuito
+          </p>
+        )}
       </header>
 
       {/* -------- un tema debajo del otro, como en la guía -------- */}
@@ -348,6 +361,34 @@ export default function PaginaPdfReunion({
                         <span className="ml-1 text-suave">— {personasDe(p)}</span>
                       )}
                     </p>
+                  );
+                }
+                if (reunion.visita_circuito && p.id === ultimoItemNvcId) {
+                  return (
+                    <div
+                      key={p.id}
+                      style={{ marginBottom: TAM.separacion }}
+                      className="break-inside-avoid"
+                    >
+                      <p style={{ fontSize: TAM.titulo }} className="leading-snug">
+                        <span className="font-bold">
+                          Discurso
+                          {reunion.visita_discurso_titulo
+                            ? `: ${reunion.visita_discurso_titulo}`
+                            : ""}
+                        </span>
+                        {p.duracion && (
+                          <span className="text-suave"> {p.duracion}</span>
+                        )}
+                      </p>
+                      <div
+                        style={{ fontSize: TAM.nombre }}
+                        className="mt-0.5 pl-4 font-bold"
+                      >
+                        Superintendente de circuito:{" "}
+                        {reunion.visita_superintendente_nombre || "—"}
+                      </div>
+                    </div>
                   );
                 }
                 return (

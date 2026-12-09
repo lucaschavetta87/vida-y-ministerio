@@ -44,6 +44,9 @@ interface RAM {
   oracion_final_id: string | null;
   oracion_final_texto: string | null;
   notas: string | null;
+  visita_discurso_titulo: string | null;
+  visita_discurso_nombre: string | null;
+  visita_discurso_final_titulo: string | null;
 }
 
 /** Colores de la maqueta: crema en los encabezados, gris muy claro en las celdas. */
@@ -316,6 +319,12 @@ export default function PdfAsignacionesMecanicas({
         </div>
       )}
 
+      {reunion.visita_circuito && (
+        <p className="mb-4 inline-block rounded-sm bg-teal px-2 py-0.5 text-sm font-black tracking-wide text-white uppercase">
+          Visita del Superintendente de Circuito
+        </p>
+      )}
+
       {/* -------- entre semana -------- */}
       <section className="break-inside-avoid">
         <Titulo dia={diaDe(ram.dia_entresemana)} />
@@ -331,13 +340,29 @@ export default function PdfAsignacionesMecanicas({
         <Titulo dia={diaDe(ram.dia_finsemana)} />
 
         <div style={{ marginBottom: TAM.huecoAntesDeLineas }}>
+          {reunion.visita_circuito && (
+            <>
+              <Linea
+                etiqueta="Discurso"
+                valor={ram.visita_discurso_titulo || ""}
+              />
+              <Linea
+                etiqueta="Orador"
+                valor={ram.visita_discurso_nombre || ""}
+              />
+            </>
+          )}
           <Linea etiqueta="Presidente" valor={get(ram.presidente_fin_semana_id)} />
           <Linea
             etiqueta="Oración"
             valor={get(ram.oracion_asignaciones_id) || ram.oracion_asignaciones_texto || ""}
           />
-          <Linea etiqueta="Conductor de la Atalaya" valor={get(ram.conductor_atalaya_id)} />
-          <Linea etiqueta="Lector" valor={get(ram.lector_id)} />
+          {!reunion.visita_circuito && (
+            <>
+              <Linea etiqueta="Conductor de la Atalaya" valor={get(ram.conductor_atalaya_id)} />
+              <Linea etiqueta="Lector" valor={get(ram.lector_id)} />
+            </>
+          )}
         </div>
 
         <Grilla columnas={columnas(ram, true)} />
@@ -346,6 +371,15 @@ export default function PdfAsignacionesMecanicas({
           <div style={{ marginTop: TAM.huecoDespuesDeLineas }}>
             {oracionFinal && <Linea etiqueta="Oración final" valor={oracionFinal} />}
             {conferencia && <Linea etiqueta="Conferencia" valor={conferencia} />}
+          </div>
+        )}
+
+        {reunion.visita_circuito && (
+          <div style={{ marginTop: TAM.huecoDespuesDeLineas }}>
+            <Linea
+              etiqueta={ram.visita_discurso_final_titulo || "Discurso final"}
+              valor={ram.visita_discurso_nombre || ""}
+            />
           </div>
         )}
       </section>

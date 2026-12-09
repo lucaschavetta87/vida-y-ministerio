@@ -29,6 +29,8 @@ export default function PdfSalidasSemana() {
   const [salidas, setSalidas] = useState<SalidaMinisterio[]>([]);
   const [config, setConfig] = useState<ConfigSalidas>(CONFIG_POR_DEFECTO);
   const [conductores, setConductores] = useState<Record<string, string>>({});
+  const [visita, setVisita] = useState(false);
+  const [visitaNombre, setVisitaNombre] = useState("");
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
 
@@ -49,7 +51,12 @@ export default function PdfSalidasSemana() {
         .eq("id", true)
         .maybeSingle(),
       supabase.from("participantes").select("id, nombre_completo"),
-    ]).then(([s, c, p]) => {
+      supabase
+        .from("reuniones")
+        .select("visita_circuito, visita_superintendente_nombre")
+        .eq("fecha_inicio", inicioDeSemana(clave))
+        .maybeSingle(),
+    ]).then(([s, c, p, v]) => {
       if (cancelado) return;
       setSalidas((s.data as SalidaMinisterio[]) || []);
       if (c.data) setConfig(c.data as ConfigSalidas);
@@ -58,6 +65,12 @@ export default function PdfSalidasSemana() {
         mapa[x.id] = x.nombre_completo;
       });
       setConductores(mapa);
+      const visitaData = v.data as {
+        visita_circuito?: boolean | null;
+        visita_superintendente_nombre?: string | null;
+      } | null;
+      setVisita(!!visitaData?.visita_circuito);
+      setVisitaNombre(visitaData?.visita_superintendente_nombre || "");
       setError(s.error?.message || c.error?.message || "");
       setCargando(false);
     });
@@ -146,6 +159,14 @@ export default function PdfSalidasSemana() {
                   {config.subtitulo}
                 </h1>
                 <p className="mt-1 text-lg font-semibold tracking-wide uppercase">{rango}</p>
+                {visita && (
+                  <p className="mt-3 inline-block rounded-sm bg-white/20 px-3 py-1 text-sm font-black tracking-wide uppercase">
+                    Visita del Superintendente de Circuito
+                  </p>
+                )}
+                {visita && visitaNombre && (
+                  <p className="mt-1 text-sm font-semibold">{visitaNombre}</p>
+                )}
               </div>
               {config.encabezado_imagen && (
                 <img

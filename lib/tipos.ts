@@ -144,6 +144,10 @@ export interface Reunion {
   limpieza_grupo_fin_semana?: string | null;
   oracion_final_id?: string | null;
   oracion_final_texto?: string | null;
+  /** Semana de la visita del superintendente de circuito (v22) */
+  visita_circuito?: boolean | null;
+  visita_superintendente_nombre?: string | null;
+  visita_discurso_titulo?: string | null;
 }
 
 export type TipoParte = "item" | "cancion" | "linea";

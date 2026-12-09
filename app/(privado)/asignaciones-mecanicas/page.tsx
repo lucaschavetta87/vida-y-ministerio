@@ -50,6 +50,9 @@ interface RAM {
   oracion_final_id: string | null;
   oracion_final_texto: string | null;
   notas: string | null;
+  visita_discurso_titulo: string | null;
+  visita_discurso_nombre: string | null;
+  visita_discurso_final_titulo: string | null;
 }
 
 const POR_PAGINA = 4;
@@ -89,6 +92,9 @@ function ramVacio(reunionId: string): RAM {
     oracion_final_id: null,
     oracion_final_texto: null,
     notas: null,
+    visita_discurso_titulo: null,
+    visita_discurso_nombre: null,
+    visita_discurso_final_titulo: null,
   };
 }
 
@@ -361,7 +367,9 @@ export default function AsignacionesMecanicasPage() {
         error.code === "42703" ||
           error.code === "PGRST204" ||
           /does not exist|could not find/i.test(error.message)
-          ? "Falta la migración: pegá supabase/migracion_v5.sql en el SQL Editor de Supabase."
+          ? /visita_/.test(error.message)
+            ? "Falta la migración: pegá supabase/migracion_v22.sql en el SQL Editor de Supabase."
+            : "Falta la migración: pegá supabase/migracion_v5.sql en el SQL Editor de Supabase."
           : error.message,
       );
     } else {
@@ -574,6 +582,9 @@ export default function AsignacionesMecanicasPage() {
     );
   }
 
+  const reunionActual = reuniones.find((r) => r.id === reunionId) || null;
+  const esVisita = !!reunionActual?.visita_circuito;
+
   return (
     <div>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
@@ -673,9 +684,11 @@ export default function AsignacionesMecanicasPage() {
             </p>
           </div>
           <div className="flex items-center gap-3">
-            <span className="text-xs text-suave">
-              Lector Atalaya aptos: {aptosLectorAtalaya.length}
-            </span>
+            {!esVisita && (
+              <span className="text-xs text-suave">
+                Lector Atalaya aptos: {aptosLectorAtalaya.length}
+              </span>
+            )}
             <Boton
               variante="secundario"
               onClick={copiarAFinDeSemana}
@@ -686,6 +699,52 @@ export default function AsignacionesMecanicasPage() {
             </Boton>
           </div>
         </div>
+        {esVisita && (
+          <div className="mb-4 rounded-xl border border-teal/40 bg-teal/5 p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-black tracking-wide text-teal uppercase">
+                Visita del Superintendente de Circuito
+              </h3>
+              <span className="text-xs text-suave">
+                {reunionActual?.visita_superintendente_nombre ||
+                  "Semana de visita"}
+              </span>
+            </div>
+            <div className="grid gap-4 md:grid-cols-2">
+              <Campo label="Título del discurso (domingo)">
+                <Input
+                  value={ram.visita_discurso_titulo || ""}
+                  onChange={(e) => set("visita_discurso_titulo", e.target.value)}
+                  placeholder="Título del discurso"
+                />
+              </Campo>
+              <Campo label="Nombre del orador (a mano)">
+                <Input
+                  value={ram.visita_discurso_nombre || ""}
+                  onChange={(e) => set("visita_discurso_nombre", e.target.value)}
+                  placeholder="Quien da el discurso y el discurso final"
+                />
+              </Campo>
+              <Campo
+                label="Título del discurso final"
+                hint="Por defecto: Discurso final"
+              >
+                <Input
+                  value={ram.visita_discurso_final_titulo || ""}
+                  onChange={(e) =>
+                    set("visita_discurso_final_titulo", e.target.value)
+                  }
+                  placeholder="Discurso final"
+                />
+              </Campo>
+            </div>
+            <p className="mt-2 text-[11px] text-suave">
+              En la semana de visita no hay Conductor ni Lector de la Atalaya.
+              El discurso final lo da la misma persona que el discurso del
+              domingo.
+            </p>
+          </div>
+        )}
         <div className="grid gap-4 md:grid-cols-2">
           <Campo label="Día de la Reunión de Fin de Semana">
             <Input value={ram.dia_finsemana || ""} onChange={(e) => set("dia_finsemana", e.target.value)} />
@@ -702,12 +761,16 @@ export default function AsignacionesMecanicasPage() {
           <Campo label="Conferencia - Presenta (a mano)" hint="No está en la lista: escribí el nombre">
             <Input value={ram.conferencia_presenta_texto || ""} onChange={(e) => set("conferencia_presenta_texto", e.target.value)} placeholder="Ej: Juan Pérez (invitado)" />
           </Campo>
-          <Campo label="Conductor de Atalaya (Solo Ancianos)">
-            <SelectorPersona todos={participantes} candidatos={ancianos} valor={ram.conductor_atalaya_id} tareasDe={avisosDe("conductor_atalaya_id")} onChange={(id) => set("conductor_atalaya_id", id)} vacioTexto="Sin ancianos cargados" temasDe={temasDe} historial={historial} hoy={hoy} />
-          </Campo>
-          <Campo label="Lector (Atalaya) - Solo hombres aprobados">
-            <SelectorPersona todos={participantes} candidatos={aptosLectorAtalaya} valor={ram.lector_id} tareasDe={avisosDe("lector_id")} onChange={(id) => set("lector_id", id)} vacioTexto="Nadie aprobado aún" temasDe={temasDe} historial={historial} hoy={hoy} />
-          </Campo>
+          {!esVisita && (
+            <>
+              <Campo label="Conductor de Atalaya (Solo Ancianos)">
+                <SelectorPersona todos={participantes} candidatos={ancianos} valor={ram.conductor_atalaya_id} tareasDe={avisosDe("conductor_atalaya_id")} onChange={(id) => set("conductor_atalaya_id", id)} vacioTexto="Sin ancianos cargados" temasDe={temasDe} historial={historial} hoy={hoy} />
+              </Campo>
+              <Campo label="Lector (Atalaya) - Solo hombres aprobados">
+                <SelectorPersona todos={participantes} candidatos={aptosLectorAtalaya} valor={ram.lector_id} tareasDe={avisosDe("lector_id")} onChange={(id) => set("lector_id", id)} vacioTexto="Nadie aprobado aún" temasDe={temasDe} historial={historial} hoy={hoy} />
+              </Campo>
+            </>
+          )}
           <Campo label="Acomodador de Puerta">
             <SelectorPersona todos={participantes} candidatos={aptosAcomodadorPuerta} valor={ram.acomodador_puerta_fs_id} tareasDe={avisosDe("acomodador_puerta_fs_id")} onChange={(id) => set("acomodador_puerta_fs_id", id)} temasDe={temasDe} historial={historial} hoy={hoy} />
           </Campo>
