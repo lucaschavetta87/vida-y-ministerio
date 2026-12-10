@@ -739,9 +739,9 @@ export default function AsignacionesMecanicasPage() {
               </Campo>
             </div>
             <p className="mt-2 text-[11px] text-suave">
-              En la semana de visita no hay Conductor ni Lector de la Atalaya.
-              El discurso final lo da la misma persona que el discurso del
-              domingo.
+              En la semana de visita el Estudio de la Atalaya sigue con
+              conductor, pero sin lector. El discurso final lo da la misma
+              persona que el discurso del domingo.
             </p>
           </div>
         )}
@@ -761,15 +761,13 @@ export default function AsignacionesMecanicasPage() {
           <Campo label="Conferencia - Presenta (a mano)" hint="No está en la lista: escribí el nombre">
             <Input value={ram.conferencia_presenta_texto || ""} onChange={(e) => set("conferencia_presenta_texto", e.target.value)} placeholder="Ej: Juan Pérez (invitado)" />
           </Campo>
+          <Campo label="Conductor de Atalaya (Solo Ancianos)">
+            <SelectorPersona todos={participantes} candidatos={ancianos} valor={ram.conductor_atalaya_id} tareasDe={avisosDe("conductor_atalaya_id")} onChange={(id) => set("conductor_atalaya_id", id)} vacioTexto="Sin ancianos cargados" temasDe={temasDe} historial={historial} hoy={hoy} />
+          </Campo>
           {!esVisita && (
-            <>
-              <Campo label="Conductor de Atalaya (Solo Ancianos)">
-                <SelectorPersona todos={participantes} candidatos={ancianos} valor={ram.conductor_atalaya_id} tareasDe={avisosDe("conductor_atalaya_id")} onChange={(id) => set("conductor_atalaya_id", id)} vacioTexto="Sin ancianos cargados" temasDe={temasDe} historial={historial} hoy={hoy} />
-              </Campo>
-              <Campo label="Lector (Atalaya) - Solo hombres aprobados">
-                <SelectorPersona todos={participantes} candidatos={aptosLectorAtalaya} valor={ram.lector_id} tareasDe={avisosDe("lector_id")} onChange={(id) => set("lector_id", id)} vacioTexto="Nadie aprobado aún" temasDe={temasDe} historial={historial} hoy={hoy} />
-              </Campo>
-            </>
+            <Campo label="Lector (Atalaya) - Solo hombres aprobados">
+              <SelectorPersona todos={participantes} candidatos={aptosLectorAtalaya} valor={ram.lector_id} tareasDe={avisosDe("lector_id")} onChange={(id) => set("lector_id", id)} vacioTexto="Nadie aprobado aún" temasDe={temasDe} historial={historial} hoy={hoy} />
+            </Campo>
           )}
           <Campo label="Acomodador de Puerta">
             <SelectorPersona todos={participantes} candidatos={aptosAcomodadorPuerta} valor={ram.acomodador_puerta_fs_id} tareasDe={avisosDe("acomodador_puerta_fs_id")} onChange={(id) => set("acomodador_puerta_fs_id", id)} temasDe={temasDe} historial={historial} hoy={hoy} />
@@ -804,6 +802,18 @@ export default function AsignacionesMecanicasPage() {
           <Campo label="Oración Final">
             <SelectorPersona todos={participantes} candidatos={aptosOracionFinal} valor={ram.oracion_final_id} tareasDe={avisosDe("oracion_final_id")} onChange={(id) => set("oracion_final_id", id)} temasDe={temasDe} historial={historial} hoy={hoy} />
           </Campo>
+          {esVisita && (
+            <Campo
+              label="Oración Final (a mano)"
+              hint="Para cuando la hace el superintendente de circuito"
+            >
+              <Input
+                value={ram.oracion_final_texto || ""}
+                onChange={(e) => set("oracion_final_texto", e.target.value)}
+                placeholder="Nombre de quien hace la oración"
+              />
+            </Campo>
+          )}
         </div>
       </Panel>
     </div>

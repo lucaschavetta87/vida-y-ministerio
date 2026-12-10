@@ -284,9 +284,9 @@ export default function PdfAsignacionesMecanicas({
     return <div className="p-4 text-rojo">{error || "No encontrado"}</div>;
 
   const oracionFinal = [
-    get(ram.oracion_final_id) ||
-      ram.oracion_final_texto ||
-      "",
+    reunion.visita_circuito
+      ? ram.oracion_final_texto || get(ram.oracion_final_id)
+      : get(ram.oracion_final_id) || ram.oracion_final_texto,
   ]
     .filter(Boolean)
     .join(" — ");
@@ -357,11 +357,9 @@ export default function PdfAsignacionesMecanicas({
             etiqueta="Oración"
             valor={get(ram.oracion_asignaciones_id) || ram.oracion_asignaciones_texto || ""}
           />
+          <Linea etiqueta="Conductor de la Atalaya" valor={get(ram.conductor_atalaya_id)} />
           {!reunion.visita_circuito && (
-            <>
-              <Linea etiqueta="Conductor de la Atalaya" valor={get(ram.conductor_atalaya_id)} />
-              <Linea etiqueta="Lector" valor={get(ram.lector_id)} />
-            </>
+            <Linea etiqueta="Lector" valor={get(ram.lector_id)} />
           )}
         </div>
 
