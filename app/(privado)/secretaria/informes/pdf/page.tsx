@@ -115,11 +115,16 @@ export default function PdfActividadAnual() {
           };
         });
         const propios = informes.filter((i) => i.participante_id === p.id);
+        // Estudios bíblicos: solo el valor del último mes informado (no se suma entre meses).
+        const ultimoInforme = [...propios]
+          .filter((i) => i.mes)
+          .sort((a, b) => (a.mes || "").localeCompare(b.mes || ""))
+          .pop();
         return {
           participante: p,
           celdas,
           horas: propios.reduce((s, i) => s + (i.horas ?? 0), 0),
-          estudios: propios.reduce((s, i) => s + (i.estudios_biblicos ?? 0), 0),
+          estudios: ultimoInforme ? (ultimoInforme.estudios_biblicos ?? 0) : 0,
           informados: celdas.filter((c) => c.texto !== "—").length,
           irregular:
             p.es_publicador !== false &&
@@ -220,7 +225,7 @@ export default function PdfActividadAnual() {
                 </th>
               ))}
               <th className="border border-linea px-1.5 py-1.5">Horas</th>
-              <th className="border border-linea px-1.5 py-1.5">Est.</th>
+              <th className="border border-linea px-1.5 py-1.5">Est. (últ.)</th>
               <th className="border border-linea px-1.5 py-1.5">Meses</th>
               <th className="border border-linea px-1.5 py-1.5">Estado</th>
             </tr>
@@ -273,7 +278,8 @@ export default function PdfActividadAnual() {
         <span>
           <strong>P</strong> horas del precursor · <strong>·15 / ·30</strong> auxiliar (horas
           reales · meta) · <strong>Sí/No</strong> participation · <strong>✓ otra</strong> cargado
-          en la otra web · <strong>Irregular</strong> sin informe del mes anterior.
+          en la otra web · <strong>Irregular</strong> sin informe del mes anterior ·{" "}
+          <strong>Est. (últ.)</strong> estudios del último mes informado (no se suman).
         </span>
       </footer>
 
