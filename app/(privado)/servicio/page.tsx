@@ -71,6 +71,12 @@ export default function PaginaServicio() {
   const [esConductor, setEsConductor] = useState(false);
   /** id de la persona con la sesión iniciada */
   const [miId, setMiId] = useState("");
+  const [miAdmin, setMiAdmin] = useState(false);
+  const [miPermisos, setMiPermisos] = useState<string[]>([]);
+  /** salida que se está corrigiendo en la pestaña Conductores */
+  const [editandoSalida, setEditandoSalida] = useState<SalidaConDetalle | null>(
+    null,
+  );
 
   /* ---------- datos ---------- */
 
@@ -148,6 +154,8 @@ export default function PaginaServicio() {
         const pid = data?.participanteId;
         if (!pid) return;
         setMiId(pid);
+        setMiAdmin(!!data?.admin);
+        setMiPermisos((data?.permisos as string[]) || []);
         const { data: persona } = await supabase
           .from("participantes")
           .select("id, genero, activo, conductor_salidas_aprobado")
@@ -228,9 +236,26 @@ export default function PaginaServicio() {
     [participantes],
   );
 
+  /** Quién puede corregir o borrar una salida: el que la reportó, secretaría o el admin. */
+  const puedeAdministrarSalida = useCallback(
+    (s: SalidaConDetalle) => {
+      if (miAdmin || miPermisos.includes("secretaria")) return true;
+      if (!miId) return false;
+      return [s.conductor_id, s.registrado_por].filter(Boolean).includes(miId);
+    },
+    [miAdmin, miPermisos, miId],
+  );
+
   const borrarSalida = async (id: string) => {
     if (!window.confirm("¿Borrar esta salida de territorio?")) return;
-    await supabase.from("territorios_salidas").delete().eq("id", id);
+    const r = await fetch(`/api/territorios?id=${id}`, { method: "DELETE" });
+    const respuesta = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      setAviso(respuesta.error || "No se pudo borrar la salida.");
+      return;
+    }
+    setAviso("Salida borrada.");
+    if (editandoSalida?.id === id) setEditandoSalida(null);
     await cargarSalidas();
   };
 
@@ -469,15 +494,17 @@ export default function PaginaServicio() {
                     </td>
                     <td className="px-5 py-3 text-xs text-suave">{s.notas || "—"}</td>
                     <td className="px-5 py-3">
-                      <div className="flex justify-end">
-                        <button
-                          onClick={() => borrarSalida(s.id)}
-                          className="cursor-pointer rounded-lg border border-linea p-2 text-suave transition-colors hover:border-rojo hover:text-rojo"
-                          title="Borrar"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
+                      {puedeAdministrarSalida(s) && (
+                        <div className="flex justify-end">
+                          <button
+                            onClick={() => borrarSalida(s.id)}
+                            className="cursor-pointer rounded-lg border border-linea p-2 text-suave transition-colors hover:border-rojo hover:text-rojo"
+                            title="Borrar"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -591,13 +618,18 @@ export default function PaginaServicio() {
           nombreDe={nombreDe}
           mes={mes}
           titulo="Territorios reportados este mes"
+          puedeAdministrar={puedeAdministrarSalida}
+          onEditar={setEditandoSalida}
+          onBorrar={(s) => void borrarSalida(s.id)}
         />
-        {miId ? (
+        {miId || editandoSalida ? (
           <ReportarTerritorio
             participanteId={miId}
             territorios={territorios}
             salidas={salidas}
             onGuardado={() => void cargarSalidas()}
+            editando={editandoSalida}
+            onTerminarEdicion={() => setEditandoSalida(null)}
           />
         ) : (
           <Panel className="p-6 text-sm text-suave">
@@ -617,6 +649,12 @@ export default function PaginaServicio() {
         nombreDe={nombreDe}
         mes={mes}
         titulo="Territorios realizados este mes"
+        puedeAdministrar={puedeAdministrarSalida}
+        onEditar={(s) => {
+          setEditandoSalida(s);
+          setPestana("conductores");
+        }}
+        onBorrar={(s) => void borrarSalida(s.id)}
       />
       <Panel className="mb-4 p-4">
         {aviso && (

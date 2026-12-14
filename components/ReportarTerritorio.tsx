@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   Check,
   CheckCircle2,
   Loader2,
   MapPin,
+  Pencil,
   Trash2,
 } from "lucide-react";
 import MapaTerritorios, { LeyendaMapa } from "@/components/MapaTerritorios";
@@ -37,6 +38,8 @@ export default function ReportarTerritorio({
   territorios,
   salidas = [],
   onGuardado,
+  editando = null,
+  onTerminarEdicion,
 }: {
   /** id del conductor que reporta */
   participanteId: string;
@@ -44,6 +47,9 @@ export default function ReportarTerritorio({
   /** salidas del mes, para pintar el mapa */
   salidas?: SalidaConDetalle[];
   onGuardado?: () => void;
+  /** salida ya guardada que se está corrigiendo */
+  editando?: SalidaConDetalle | null;
+  onTerminarEdicion?: () => void;
 }) {
   const [fecha, setFecha] = useState(hoyClave());
   const [notas, setNotas] = useState("");
@@ -63,6 +69,25 @@ export default function ReportarTerritorio({
       ),
     [territorios, salidas, fecha],
   );
+
+  /* Al elegir una salida para corregir, se carga en el formulario. */
+  useEffect(() => {
+    if (!editando) return;
+    setFecha(editando.fecha);
+    setNotas(editando.notas || "");
+    const mapa: Record<number, Marcado> = {};
+    (editando.detalle || []).forEach((d) => {
+      mapa[d.territorio_numero] = {
+        estado: d.estado,
+        letras: d.letras || [],
+      };
+    });
+    setMarcados(mapa);
+    setSeleccionado(null);
+    setLetras([]);
+    setAviso("");
+    setError("");
+  }, [editando]);
 
   const elegir = (t: Territorio) => {
     setSeleccionado(t);
@@ -133,15 +158,19 @@ export default function ReportarTerritorio({
     setError("");
     try {
       const r = await fetch("/api/territorios", {
-        method: "POST",
+        method: editando ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          participante_id: participanteId,
-          subido_por: participanteId,
-          fecha,
-          notas,
-          detalle,
-        }),
+        body: JSON.stringify(
+          editando
+            ? { id: editando.id, fecha, notas, detalle }
+            : {
+                participante_id: participanteId,
+                subido_por: participanteId,
+                fecha,
+                notas,
+                detalle,
+              },
+        ),
       });
       const respuesta = await r.json();
       if (!r.ok) {
@@ -153,9 +182,12 @@ export default function ReportarTerritorio({
       setSeleccionado(null);
       setLetras([]);
       setAviso(
-        `Salida guardada: ${respuesta.completos || 0} completo(s), ${respuesta.pendientes || 0} pendiente(s).`,
+        editando
+          ? "Salida corregida."
+          : `Salida guardada: ${respuesta.completos || 0} completo(s), ${respuesta.pendientes || 0} pendiente(s).`,
       );
       onGuardado?.();
+      onTerminarEdicion?.();
     } catch {
       setError("No se pudo guardar. Revisá tu conexión e intentá otra vez.");
     } finally {
@@ -165,6 +197,17 @@ export default function ReportarTerritorio({
 
   return (
     <div className="flex flex-col gap-4">
+      {editando && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gold/40 bg-gold/10 px-4 py-2.5 text-sm text-gold">
+          <span>
+            Corrigiendo la salida del{" "}
+            <strong>{fechaCorta(editando.fecha)}</strong>
+          </span>
+          <Boton variante="secundario" onClick={onTerminarEdicion}>
+            Cancelar edición
+          </Boton>
+        </div>
+      )}
       <Panel className="p-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <Campo label="Día de la salida">
@@ -329,7 +372,7 @@ export default function ReportarTerritorio({
               ) : (
                 <CheckCircle2 size={15} />
               )}
-              Guardar salida
+              {editando ? "Guardar cambios" : "Guardar salida"}
             </Boton>
           </div>
         </Panel>
@@ -359,6 +402,9 @@ export function ResumenSalidasTerritorio({
   mes,
   limite = 12,
   titulo = "Salidas de territorio registradas",
+  puedeAdministrar,
+  onEditar,
+  onBorrar,
 }: {
   salidas: SalidaConDetalle[];
   nombreDe: (id: string | null | undefined) => string;
@@ -366,6 +412,10 @@ export function ResumenSalidasTerritorio({
   mes?: string;
   limite?: number;
   titulo?: string;
+  /** si la sesión puede corregir o borrar esa salida */
+  puedeAdministrar?: (s: SalidaConDetalle) => boolean;
+  onEditar?: (s: SalidaConDetalle) => void;
+  onBorrar?: (s: SalidaConDetalle) => void;
 }) {
   const lista = useMemo(
     () =>
@@ -397,42 +447,76 @@ export function ResumenSalidasTerritorio({
               <th className="px-4 py-2 font-bold">Territorios</th>
               <th className="px-4 py-2 font-bold">Lo reportó</th>
               <th className="px-4 py-2 font-bold">Observación</th>
+              {(onEditar || onBorrar) && (
+                <th className="px-4 py-2 text-right font-bold">Acciones</th>
+              )}
             </tr>
           </thead>
           <tbody>
-            {lista.map((s) => (
-              <tr key={s.id} className="border-b border-linea/60 last:border-0">
-                <td className="px-4 py-2.5 font-semibold whitespace-nowrap">
-                  {fechaCorta(s.fecha)}
-                </td>
-                <td className="px-4 py-2.5">
-                  <span className="flex flex-wrap gap-1.5">
-                    {(s.detalle || []).map((d) => (
-                      <span
-                        key={d.id}
-                        className={
-                          "rounded border px-1.5 py-0.5 text-[11px] font-bold " +
-                          (d.estado === "COMPLETADO"
-                            ? "border-verde/50 bg-verde/10 text-verde"
-                            : "border-gold/50 bg-gold/10 text-gold")
-                        }
-                      >
-                        {d.territorio_numero}
-                        {d.estado === "PENDIENTE" && d.letras.length
-                          ? ` (${d.letras.join(",")})`
-                          : ""}
-                      </span>
-                    ))}
-                  </span>
-                </td>
-                <td className="px-4 py-2.5">
-                  {nombreDe(s.registrado_por || s.conductor_id)}
-                </td>
-                <td className="max-w-[260px] px-4 py-2.5 text-xs text-suave">
-                  {s.notas || "—"}
-                </td>
-              </tr>
-            ))}
+            {lista.map((s) => {
+              const permite = puedeAdministrar ? puedeAdministrar(s) : false;
+              return (
+                <tr key={s.id} className="border-b border-linea/60 last:border-0">
+                  <td className="px-4 py-2.5 font-semibold whitespace-nowrap">
+                    {fechaCorta(s.fecha)}
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <span className="flex flex-wrap gap-1.5">
+                      {(s.detalle || []).map((d) => (
+                        <span
+                          key={d.id}
+                          className={
+                            "rounded border px-1.5 py-0.5 text-[11px] font-bold " +
+                            (d.estado === "COMPLETADO"
+                              ? "border-verde/50 bg-verde/10 text-verde"
+                              : "border-gold/50 bg-gold/10 text-gold")
+                          }
+                        >
+                          {d.territorio_numero}
+                          {d.estado === "PENDIENTE" && d.letras.length
+                            ? ` (${d.letras.join(",")})`
+                            : ""}
+                        </span>
+                      ))}
+                    </span>
+                  </td>
+                  <td className="px-4 py-2.5">
+                    {nombreDe(s.registrado_por || s.conductor_id)}
+                  </td>
+                  <td className="max-w-[260px] px-4 py-2.5 text-xs text-suave">
+                    {s.notas || "—"}
+                  </td>
+                  {(onEditar || onBorrar) && (
+                    <td className="px-4 py-2.5">
+                      {permite && (
+                        <div className="flex justify-end gap-1">
+                          {onEditar && (
+                            <button
+                              type="button"
+                              onClick={() => onEditar(s)}
+                              className="cursor-pointer rounded-lg border border-linea p-1.5 text-suave transition-colors hover:border-teal hover:text-teal"
+                              title="Corregir"
+                            >
+                              <Pencil size={13} />
+                            </button>
+                          )}
+                          {onBorrar && (
+                            <button
+                              type="button"
+                              onClick={() => onBorrar(s)}
+                              className="cursor-pointer rounded-lg border border-linea p-1.5 text-suave transition-colors hover:border-rojo hover:text-rojo"
+                              title="Borrar"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </td>
+                  )}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       )}
