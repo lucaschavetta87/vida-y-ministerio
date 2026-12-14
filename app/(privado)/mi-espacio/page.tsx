@@ -11,6 +11,7 @@ import { etiquetaMes, mesAnterior, type Informe } from "@/lib/informes";
 import ActividadDelAnio from "@/components/ActividadDelAnio";
 import MapaTerritorioPdf from "@/components/MapaTerritorioPdf";
 import ReportarTerritorio from "@/components/ReportarTerritorio";
+import ProximasAsignaciones from "@/components/ProximasAsignaciones";
 import PaginaPdfReunion from "@/app/(privado)/reunion/pdf/[id]/page";
 import PdfAsignacionesMecanicas from "@/app/(privado)/asignaciones-mecanicas/pdf/[reunionId]/page";
 import PdfPredicacionPublica from "@/app/(privado)/servicio/predicacion-publica/pdf/semana/[fecha]/page";
@@ -377,6 +378,8 @@ export default function MiEspacioPage() {
           <Boton onClick={() => setEditandoInforme(true)}>Cargar mi informe</Boton>
         )}
       </Panel>
+
+      <ProximasAsignaciones participanteId={participante.id} />
 
       {grupoActual && (
         <Panel className="p-6">
