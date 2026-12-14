@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import EditorInforme from "@/components/EditorInforme";
 import FormularioAsistencia from "@/components/FormularioAsistencia";
 import { supabase } from "@/lib/supabase";
-import { etiquetaMes, mesAnterior, type Informe } from "@/lib/informes";
+import { etiquetaMes, mesActual, mesAnterior, type Informe } from "@/lib/informes";
 import ActividadDelAnio from "@/components/ActividadDelAnio";
 import MapaTerritorioPdf from "@/components/MapaTerritorioPdf";
 import ReportarTerritorio from "@/components/ReportarTerritorio";
@@ -493,7 +493,7 @@ export default function MiEspacioPage() {
           </div>
           {mostrarAsistencia && (
             <FormularioAsistencia
-              etiqueta={etiquetaMes(mesInforme)}
+              etiqueta={etiquetaMes(mesActual())}
               personaFija={{
                 id: participante.id,
                 nombre: participante.nombre_completo,
