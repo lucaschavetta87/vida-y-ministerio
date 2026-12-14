@@ -450,8 +450,7 @@ export default function FormularioAsistencia({
             <Info size={13} className="mt-0.5 shrink-0" />
           )}
           <p>
-            Solo el Secretario de la congregación ve este registro. Si no sos acomodador de esta
-            congregación, cerrá esta página.
+            Solo el Secretario de la congregación ve este registro.
           </p>
         </div>
       </Panel>
