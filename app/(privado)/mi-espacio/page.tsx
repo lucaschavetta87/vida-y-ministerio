@@ -14,7 +14,7 @@ import ReportarTerritorio from "@/components/ReportarTerritorio";
 import PaginaPdfReunion from "@/app/(privado)/reunion/pdf/[id]/page";
 import PdfAsignacionesMecanicas from "@/app/(privado)/asignaciones-mecanicas/pdf/[reunionId]/page";
 import PdfPredicacionPublica from "@/app/(privado)/servicio/predicacion-publica/pdf/semana/[fecha]/page";
-import { estadoDeTerritorios, type Territorio } from "@/lib/territorios";
+import { estadoDeTerritorios, esConductorSalidas, type SalidaConDetalle, type SalidaTerritorioDetalle, type Territorio } from "@/lib/territorios";
 import type { Grupo, Participante } from "@/lib/tipos";
 
 export default function MiEspacioPage() {
@@ -54,6 +54,7 @@ export default function MiEspacioPage() {
       .then(async (data) => {
         const p = data.participante || null;
         setParticipante(p);
+        setEsConductor(esConductorSalidas(p));
         if (p?.id) {
           const { data: men } = await supabase
             .from("participantes")
@@ -88,9 +89,6 @@ export default function MiEspacioPage() {
               .in("id", roleIds);
             const slugs = (roles as { slug: string }[] || []).map((r) => r.slug);
             setEsAcomodador(slugs.includes("acomodador"));
-            setEsConductor(
-              slugs.some((s) => s.includes("conductor") || s.includes("salida")),
-            );
           }
         }
       });
@@ -250,14 +248,39 @@ export default function MiEspacioPage() {
     supabase
       .from("territorios_salidas")
       .select("*")
-      .then(({ data }) => {
-        const lista = (data as any[]) || [];
-        setSalidas(lista.filter((s: any) => String(s.fecha || "").startsWith(mes)));
-        setColores(estadoDeTerritorios(territorios, lista, mes));
+      .order("fecha", { ascending: false })
+      .then(async ({ data }) => {
+        const lista = (data as SalidaConDetalle[]) || [];
+        let conDetalle: SalidaConDetalle[] = lista.map((s) => ({
+          ...s,
+          detalle: [],
+        }));
+        if (lista.length) {
+          const { data: detalles } = await supabase
+            .from("territorios_salidas_detalle")
+            .select("*")
+            .in(
+              "salida_id",
+              lista.map((s) => s.id),
+            );
+          const porSalida = new Map<string, SalidaTerritorioDetalle[]>();
+          ((detalles || []) as SalidaTerritorioDetalle[]).forEach((d) => {
+            const arr = porSalida.get(d.salida_id) || [];
+            arr.push(d);
+            porSalida.set(d.salida_id, arr);
+          });
+          conDetalle = lista.map((s) => ({
+            ...s,
+            detalle: porSalida.get(s.id) || [],
+          }));
+        }
+        setSalidas(conDetalle.filter((s) => String(s.fecha || "").startsWith(mes)));
+        setColores(estadoDeTerritorios(territorios, conDetalle, mes));
       });
   };
 
-  const cambiarActivo = async (activo: boolean) => {    if (!participante) return;
+  const cambiarActivo = async (activo: boolean) => {
+    if (!participante) return;
     await supabase.from("participantes").update({ activo }).eq("id", participante.id);
     setParticipante({ ...participante, activo });
   };

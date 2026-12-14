@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 import {
   LETRAS,
   ZONAS,
+  esConductorSalidas,
   estadoDeTerritorios,
   fechaCorta,
   hoyClave,
@@ -147,18 +148,16 @@ export default function PaginaServicio() {
         const pid = data?.participanteId;
         if (!pid) return;
         setMiId(pid);
-        const { data: roles } = await supabase
-          .from("participante_roles")
-          .select("role_id")
-          .eq("participante_id", pid);
-        const ids = (roles || []).map((r: any) => r.role_id);
-        if (!ids.length) return;
-        const { data: rolesInfo } = await supabase
-          .from("roles")
-          .select("id, slug, nombre")
-          .in("id", ids);
-        const slugs = (rolesInfo || []).map((r: any) => String(r.slug || r.nombre).toLowerCase());
-        setEsConductor(slugs.some((s) => s.includes("conductor") || s.includes("salida")));
+        const { data: persona } = await supabase
+          .from("participantes")
+          .select("id, genero, activo, conductor_salidas_aprobado")
+          .eq("id", pid)
+          .maybeSingle();
+        setEsConductor(
+          esConductorSalidas(
+            persona as Parameters<typeof esConductorSalidas>[0],
+          ),
+        );
       });
   }, []);
 
