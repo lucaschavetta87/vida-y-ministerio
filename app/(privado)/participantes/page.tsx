@@ -487,7 +487,7 @@ export default function PaginaParticipantes() {
               filtroConductores,
               setFiltroConductores,
               conductores.length,
-              "Aprobados para cargar /territorios y ser conductores de salidas",
+              "Aprobados como conductores de salidas (pestaña Conductores)",
             ],
           ] as const
         ).map(([texto, activo, cambiar, cantidad, descripcion]) => (

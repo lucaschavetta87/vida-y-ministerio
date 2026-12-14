@@ -568,7 +568,7 @@ export default function ParticipanteForm({
                   </label>
                   <label
                     className="mb-2 flex items-center gap-2 rounded-xl border border-linea bg-tarjeta2 px-4 py-3"
-                    title="Puede cargar /territorios y ser conductor de las salidas al ministerio"
+                    title="Puede ser conductor de las salidas al ministerio y reportar territorios"
                   >
                     <input
                       type="checkbox"

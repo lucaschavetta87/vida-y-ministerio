@@ -282,7 +282,8 @@ export default function FormularioSalidas({
   };
 
   /**
-   * Cuando la salida se carga desde /territorios en otra pestaña,
+   * Cuando la salida se carga desde la pestaña Conductores en otra
+   * pestaña,
    * al volver acá se refrescan los territorios ya hechos. No toca
    * la planilla que se está llenando.
    */

@@ -11,11 +11,15 @@ import {
   RotateCcw,
   Settings2,
   Trash2,
+  Users,
 } from "lucide-react";
 import MapaTerritorios, { LeyendaMapa } from "@/components/MapaTerritorios";
 import PanelTerritoriosPersonales from "@/components/PanelTerritoriosPersonales";
 import FormularioSalidas from "@/components/FormularioSalidas";
 import FormularioPredicacionPublica from "@/components/FormularioPredicacionPublica";
+import ReportarTerritorio, {
+  ResumenSalidasTerritorio,
+} from "@/components/ReportarTerritorio";
 import { Boton, Campo, Etiqueta, Modal, Panel, Select, Textarea, Titulo } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
@@ -37,7 +41,12 @@ import type { Participante } from "@/lib/tipos";
 import { etiquetaMes, mesActual } from "@/lib/informes";
 import { moverDias, inicioDeSemana } from "@/lib/planilla";
 
-type Pestana = "territorio" | "salidas" | "personales" | "predicacion-publica";
+type Pestana =
+  | "territorio"
+  | "salidas"
+  | "personales"
+  | "predicacion-publica"
+  | "conductores";
 
 export default function PaginaServicio() {
   const [pestana, setPestana] = useState<Pestana>("territorio");
@@ -59,6 +68,8 @@ export default function PaginaServicio() {
   const [archivoSalida, setArchivoSalida] = useState<{ archivo_url: string } | null>(null);
   const archivoRef = useRef<HTMLInputElement>(null);
   const [esConductor, setEsConductor] = useState(false);
+  /** id de la persona con la sesión iniciada */
+  const [miId, setMiId] = useState("");
 
   /* ---------- datos ---------- */
 
@@ -111,8 +122,9 @@ export default function PaginaServicio() {
   }, []);
 
   /**
-   * Si una salida se carga desde /territorios en otra pestaña, al
-   * volver se refresca el mapa y las listas (no toca la planilla).
+   * Si una salida se carga desde la pestaña Conductores en otra
+   * pestaña del navegador, al volver se refresca el mapa y las listas
+   * (no toca la planilla).
    */
   useEffect(() => {
     const alVolver = () => {
@@ -134,6 +146,7 @@ export default function PaginaServicio() {
       .then(async (data) => {
         const pid = data?.participanteId;
         if (!pid) return;
+        setMiId(pid);
         const { data: roles } = await supabase
           .from("participante_roles")
           .select("role_id")
@@ -273,14 +286,15 @@ export default function PaginaServicio() {
 
   const tabs = (
     <div className="no-print mb-6 flex gap-1 overflow-x-auto border-b border-linea">
-      {(
-        [
-          { valor: "territorio", texto: "Territorio", Icono: MapPin },
-          { valor: "salidas", texto: "Salidas al ministerio", Icono: CalendarRange },
-          { valor: "personales", texto: "Territorios personales", Icono: NotebookPen },
-          { valor: "predicacion-publica", texto: "Predicación Pública", Icono: CalendarRange },
-        ] as const
-      ).map(({ valor, texto, Icono }) => (
+      {([
+        { valor: "territorio", texto: "Territorio", Icono: MapPin },
+        { valor: "salidas", texto: "Salidas al ministerio", Icono: CalendarRange },
+        { valor: "personales", texto: "Territorios personales", Icono: NotebookPen },
+        { valor: "predicacion-publica", texto: "Predicación Pública", Icono: CalendarRange },
+        ...(esConductor
+          ? [{ valor: "conductores" as const, texto: "Conductores", Icono: Users }]
+          : []),
+      ] as const).map(({ valor, texto, Icono }) => (
         <button
           key={valor}
           onClick={() => setPestana(valor)}
@@ -417,8 +431,8 @@ export default function PaginaServicio() {
           </div>
           {delMes.length === 0 ? (
             <p className="p-6 text-sm text-suave">
-              Todavía no hay salidas cargadas este mes. Se cargan desde{" "}
-              <code className="font-mono">/territorios</code>.
+              Todavía no hay salidas cargadas este mes. Se cargan desde la pestaña{" "}
+              <strong>Conductores</strong>.
             </p>
           ) : (
             <table className="w-full min-w-[640px] text-sm">
@@ -562,11 +576,49 @@ export default function PaginaServicio() {
       </div>
     );
 
+  /* ---------------- pestaña conductores ---------------- */
+  if (pestana === "conductores")
+    return (
+      <div>
+        <Titulo>Servicio</Titulo>
+        {tabs}
+        {aviso && (
+          <p className="mb-4 rounded-xl border border-rojo/40 bg-rojo/10 px-3 py-2 text-sm text-rojo">
+            {aviso}
+          </p>
+        )}
+        <ResumenSalidasTerritorio
+          salidas={delMes}
+          nombreDe={nombreDe}
+          mes={mes}
+          titulo="Territorios reportados este mes"
+        />
+        {miId ? (
+          <ReportarTerritorio
+            participanteId={miId}
+            territorios={territorios}
+            salidas={salidas}
+            onGuardado={() => void cargarSalidas()}
+          />
+        ) : (
+          <Panel className="p-6 text-sm text-suave">
+            Iniciá sesión como conductor de salidas para reportar territorios.
+          </Panel>
+        )}
+      </div>
+    );
+
   /* ---------------- pestaña salidas ---------------- */
   return (
     <div>
       <Titulo>Servicio</Titulo>
       {tabs}
+      <ResumenSalidasTerritorio
+        salidas={delMes}
+        nombreDe={nombreDe}
+        mes={mes}
+        titulo="Territorios realizados este mes"
+      />
       <Panel className="mb-4 p-4">
         {aviso && (
           <p className="mb-3 rounded-xl border border-teal/40 bg-teal/10 px-3 py-2 text-sm text-teal">
@@ -578,7 +630,7 @@ export default function PaginaServicio() {
             Subir salida (PDF/JPG)
           </Boton>
               {esConductor && (
-            <Boton variante="secundario" onClick={() => (window.location.href = "/territorios")}>
+            <Boton variante="secundario" onClick={() => setPestana("conductores")}>
               Registrar salida de territorio
             </Boton>
           )}

@@ -183,7 +183,7 @@ export default function ModalS13({
             {visibles.length === 0 ? (
               <p className="py-10 text-center text-sm text-suave">
                 Todavía no hay territorios con visitas. Cuando carguen una salida desde{" "}
-                <code className="font-mono">/territorios</code>, van a aparecer solos acá.
+                En la pestaña Conductores de Servicio, van a aparecer solos acá.
               </p>
             ) : (
               <table className="w-full border-collapse text-xs">

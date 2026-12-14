@@ -70,6 +70,8 @@ export interface SalidaTerritorio {
   notas: string | null;
   creado_en: string;
   actualizado_en: string;
+  /** quién la cargó, si no es el mismo conductor */
+  registrado_por?: string | null;
 }
 
 export interface SalidaTerritorioDetalle {

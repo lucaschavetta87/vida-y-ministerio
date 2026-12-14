@@ -10,6 +10,7 @@ import { supabase } from "@/lib/supabase";
 import { etiquetaMes, mesAnterior, type Informe } from "@/lib/informes";
 import ActividadDelAnio from "@/components/ActividadDelAnio";
 import MapaTerritorioPdf from "@/components/MapaTerritorioPdf";
+import ReportarTerritorio from "@/components/ReportarTerritorio";
 import PaginaPdfReunion from "@/app/(privado)/reunion/pdf/[id]/page";
 import PdfAsignacionesMecanicas from "@/app/(privado)/asignaciones-mecanicas/pdf/[reunionId]/page";
 import PdfPredicacionPublica from "@/app/(privado)/servicio/predicacion-publica/pdf/semana/[fecha]/page";
@@ -30,6 +31,8 @@ export default function MiEspacioPage() {
   const [informeMenor, setInformeMenor] = useState<any>(null);
   const [guardandoMenor, setGuardandoMenor] = useState(false);
   const [esAcomodador, setEsAcomodador] = useState(false);
+  const [esConductor, setEsConductor] = useState(false);
+  const [mostrarReporte, setMostrarReporte] = useState(false);
   const [mostrarAsistencia, setMostrarAsistencia] = useState(false);
   const [grupoActual, setGrupoActual] = useState<Grupo | null>(null);
   const [nombreSuperintendente, setNombreSuperintendente] = useState<string | null>(null);
@@ -85,6 +88,9 @@ export default function MiEspacioPage() {
               .in("id", roleIds);
             const slugs = (roles as { slug: string }[] || []).map((r) => r.slug);
             setEsAcomodador(slugs.includes("acomodador"));
+            setEsConductor(
+              slugs.some((s) => s.includes("conductor") || s.includes("salida")),
+            );
           }
         }
       });
@@ -238,8 +244,20 @@ export default function MiEspacioPage() {
       });
   }, []);
 
-  const cambiarActivo = async (activo: boolean) => {
-    if (!participante) return;
+  /** Vuelve a leer las salidas del mes (después de reportar un territorio). */
+  const refrescarSalidas = () => {
+    const mes = new Date().toISOString().slice(0, 7);
+    supabase
+      .from("territorios_salidas")
+      .select("*")
+      .then(({ data }) => {
+        const lista = (data as any[]) || [];
+        setSalidas(lista.filter((s: any) => String(s.fecha || "").startsWith(mes)));
+        setColores(estadoDeTerritorios(territorios, lista, mes));
+      });
+  };
+
+  const cambiarActivo = async (activo: boolean) => {    if (!participante) return;
     await supabase.from("participantes").update({ activo }).eq("id", participante.id);
     setParticipante({ ...participante, activo });
   };
@@ -552,6 +570,36 @@ export default function MiEspacioPage() {
           </div>
         )}
       </Panel>
+
+      {esConductor && participante && (
+        <Panel className="p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-bold">Reportar Territorios</h2>
+            <Boton
+              variante={mostrarReporte ? "secundario" : "primario"}
+              onClick={() => setMostrarReporte((v) => !v)}
+            >
+              {mostrarReporte ? "Cerrar" : "Reportar Territorios"}
+            </Boton>
+          </div>
+          {!mostrarReporte && (
+            <p className="mt-2 text-sm text-suave">
+              Como conductor de salidas podés marcar los territorios recorridos,
+              las manzanas terminadas y el día de la salida.
+            </p>
+          )}
+          {mostrarReporte && (
+            <div className="mt-4">
+              <ReportarTerritorio
+                participanteId={participante.id}
+                territorios={territorios}
+                salidas={salidas}
+                onGuardado={refrescarSalidas}
+              />
+            </div>
+          )}
+        </Panel>
+      )}
 
       <ActividadDelAnio
         participante={participante}
