@@ -226,6 +226,51 @@ export default function SecretariaAsistencias() {
     }
     setErrores({});
     setGuardando(true);
+
+    // Si ese día ya está cargado no se suma: se pregunta si sobreescribir o editar.
+    if (!editandoId) {
+      const { data: existente } = await supabase
+        .from("asistencias")
+        .select("id, fecha, auditorio, zoom")
+        .eq("fecha", validado.datos.fecha)
+        .order("creado_en", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      const fila = existente as
+        | { id: string; fecha: string; auditorio: number; zoom: number }
+        | null;
+      if (fila) {
+        const quiere = window.confirm(
+          `Ya está cargada la asistencia del ${fechaCorta(fila.fecha)} (Auditorio ${fila.auditorio} · Zoom ${fila.zoom}).\n\n` +
+            "Aceptar = sobreescribirla con estos datos\n" +
+            "Cancelar = editar la que ya está",
+        );
+        if (!quiere) {
+          setEditandoId(fila.id);
+          setForm({
+            fecha: fila.fecha,
+            auditorio: fila.auditorio,
+            zoom: fila.zoom,
+          });
+          setGuardando(false);
+          return;
+        }
+        const { error } = await supabase
+          .from("asistencias")
+          .update(validado.datos)
+          .eq("id", fila.id);
+        setGuardando(false);
+        if (error) {
+          setAviso(`No se pudo sobreescribir: ${error.message}`);
+          return;
+        }
+        reiniciarForm();
+        await cargar(mes);
+        await recargarResumen();
+        return;
+      }
+    }
+
     const respuesta = editandoId
       ? await supabase.from("asistencias").update(validado.datos).eq("id", editandoId)
       : await supabase.from("asistencias").insert({

@@ -111,6 +111,25 @@ export default function PaginaSecretaria() {
 
   const meses = useMemo(() => ultimosMeses(24), []);
 
+  /**
+   * Quien solo tiene el permiso interno "asistencia" (rol de acomodador)
+   * ve únicamente la pestaña de asistencias, no la Secretaría completa.
+   */
+  const [soloAsistencia, setSoloAsistencia] = useState(false);
+  useEffect(() => {
+    fetch("/api/me")
+      .then((r) => r.json())
+      .then((d) => {
+        const permisos: string[] = d?.permisos || [];
+        setSoloAsistencia(
+          !d?.admin &&
+            !permisos.includes("secretaria") &&
+            permisos.includes("asistencia"),
+        );
+      })
+      .catch(() => {});
+  }, []);
+
   const aplicar = useCallback((datos: Datos) => {
     if (datos.error) {
       setErrorCarga(`${AVISO_SUPABASE} ${datos.error}`);
@@ -354,6 +373,15 @@ export default function PaginaSecretaria() {
       ))}
     </div>
   );
+
+  if (soloAsistencia) {
+    return (
+      <div>
+        <Titulo>Secretaría</Titulo>
+        <SecretariaAsistencias />
+      </div>
+    );
+  }
 
   if (pestana === "asistencias") {
     return (

@@ -174,28 +174,63 @@ export async function POST(request: Request) {
     );
   }
 
-  const { data: yaCargado, error: errorDuplicado } = await supabase
+  const { data: existentes, error: errorDuplicado } = await supabase
     .from("asistencias")
-    .select("id")
-    .eq("registrado_por", participante_id)
+    .select("id, fecha, auditorio, zoom, registrado_por")
     .eq("fecha", validado.datos.fecha)
+    .order("creado_en", { ascending: false })
     .limit(1);
 
   if (errorDuplicado) {
     return NextResponse.json(
-      { error: "No pudimos verificar si ya cargaste ese día." },
+      { error: "No pudimos verificar si ya está cargada esa fecha." },
       { status: 500 },
     );
   }
 
-  if (yaCargado?.length) {
+  const existente = existentes?.[0] || null;
+  const sobreescribir =
+    (cuerpo as { sobreescribir?: unknown }).sobreescribir === true;
+
+  // ya hay asistencia de ese día: no se suma, se pregunta si se sobreescribe
+  if (existente && !sobreescribir) {
+    let quien = "";
+    if (existente.registrado_por) {
+      const persona = await traerPersonaPorId(
+        existente.registrado_por,
+        "nombre_completo",
+      );
+      quien = persona?.nombre_completo || "";
+    }
     return NextResponse.json(
       {
-        error: "Ya cargaste la asistencia de ese día. Para corregirla, comunicate con la Secretaría.",
-        yaRegistrado: true,
+        error: `Ya está cargada la asistencia de ese día${
+          quien ? ` (la cargó ${quien})` : ""
+        }. No se suma: podés sobreescribirla o editarla.`,
+        yaCargado: true,
+        existente: {
+          id: existente.id,
+          fecha: existente.fecha,
+          auditorio: existente.auditorio,
+          zoom: existente.zoom,
+        },
       },
       { status: 409 },
     );
+  }
+
+  if (existente && sobreescribir) {
+    const { error: errorUpdate } = await supabase
+      .from("asistencias")
+      .update({ ...validado.datos, registrado_por: participante_id })
+      .eq("id", existente.id);
+    if (errorUpdate) {
+      return NextResponse.json(
+        { error: `No se pudo sobreescribir: ${errorUpdate.message}` },
+        { status: 500 },
+      );
+    }
+    return NextResponse.json({ ok: true, id: existente.id, actualizado: true });
   }
 
   const { data, error } = await supabase

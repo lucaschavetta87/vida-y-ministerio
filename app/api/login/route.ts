@@ -7,6 +7,7 @@ import {
   firmarToken,
 } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
+import { esAcomodador } from "@/lib/acomodadores";
 
 export async function POST(request: Request) {
   let body: { usuario?: unknown; password?: unknown } = {};
@@ -64,10 +65,24 @@ export async function POST(request: Request) {
       .select("permiso")
       .eq("usuario_id", fila.id);
 
+    const listaPermisos = ((permisos || []) as { permiso: string }[]).map(
+      (p) => p.permiso,
+    );
+    // Los acomodadores pueden entrar a la pestaña de asistencias de Secretaría.
+    if (fila.participante_id) {
+      try {
+        if (await esAcomodador(fila.participante_id)) {
+          if (!listaPermisos.includes("asistencia")) listaPermisos.push("asistencia");
+        }
+      } catch {
+        // si falla la consulta, entra solo con sus permisos normales
+      }
+    }
+
     token = await firmarToken(
       fila.nombre,
       fila.participante_id,
-      ((permisos || []) as { permiso: string }[]).map((p) => p.permiso),
+      listaPermisos,
       expira,
     );
 

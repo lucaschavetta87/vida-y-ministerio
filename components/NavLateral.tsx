@@ -90,6 +90,9 @@ export default function NavLateral({ sesion }: { sesion: Sesion | null }) {
     ? enlaces
         .filter(({ href, permiso }) => {
           if (sesion.admin) return true;
+          // los acomodadores ven Secretaría para cargar la asistencia
+          if (href === "/secretaria" && sesion.permisos.includes("asistencia"))
+            return true;
           // usuarios personales: respetar permisos asignados
           if (sesion.participanteId) {
             if (href === "/mi-espacio") return true;

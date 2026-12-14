@@ -89,7 +89,7 @@ export default function MiEspacioPage() {
               .select("slug")
               .in("id", roleIds);
             const slugs = (roles as { slug: string }[] || []).map((r) => r.slug);
-            setEsAcomodador(slugs.includes("acomodador"));
+            setEsAcomodador(slugs.some((s) => s.includes("acomodador")));
           }
         }
       });
@@ -492,7 +492,13 @@ export default function MiEspacioPage() {
             </button>
           </div>
           {mostrarAsistencia && (
-            <FormularioAsistencia etiqueta={etiquetaMes(mesInforme)} />
+            <FormularioAsistencia
+              etiqueta={etiquetaMes(mesInforme)}
+              personaFija={{
+                id: participante.id,
+                nombre: participante.nombre_completo,
+              }}
+            />
           )}
         </Panel>
       )}

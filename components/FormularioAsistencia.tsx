@@ -33,10 +33,19 @@ const VACIO = (): DatosAsistencia => ({
   zoom: null,
 });
 
-export default function FormularioAsistencia({ etiqueta }: { etiqueta: string }) {
-  const [paso, setPaso] = useState<Paso>("nombre");
+export default function FormularioAsistencia({
+  etiqueta,
+  personaFija,
+}: {
+  etiqueta: string;
+  /** Cuando ya hay sesión: no se pregunta el nombre, se usa esta persona. */
+  personaFija?: { id: string; nombre: string } | null;
+}) {
+  const [paso, setPaso] = useState<Paso>(personaFija ? "formulario" : "nombre");
   const [nombre, setNombre] = useState("");
-  const [persona, setPersona] = useState<Coincidencia | null>(null);
+  const [persona, setPersona] = useState<{ id: string; nombre: string } | null>(
+    personaFija ? { id: personaFija.id, nombre: personaFija.nombre } : null,
+  );
   const [coincidencias, setCoincidencias] = useState<Coincidencia[]>([]);
   const [datos, setDatos] = useState<DatosAsistencia>(VACIO);
   const [errores, setErrores] = useState<ErroresAsistencia>({});
@@ -44,16 +53,29 @@ export default function FormularioAsistencia({ etiqueta }: { etiqueta: string })
   const [buscando, setBuscando] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [registrado, setRegistrado] = useState<DatosAsistencia | null>(null);
+  /** asistencia que ya existe para ese día (no se suma) */
+  const [existente, setExistente] = useState<{
+    id: string;
+    fecha: string;
+    auditorio: number | null;
+    zoom: number | null;
+  } | null>(null);
+  /** el próximo envío pisa la asistencia existente */
+  const [sobreescribir, setSobreEscribir] = useState(false);
 
   const reiniciar = () => {
-    setPaso("nombre");
+    setPaso(personaFija ? "formulario" : "nombre");
     setNombre("");
-    setPersona(null);
+    setPersona(
+      personaFija ? { id: personaFija.id, nombre: personaFija.nombre } : null,
+    );
     setCoincidencias([]);
     setDatos(VACIO());
     setErrores({});
     setAviso("");
     setRegistrado(null);
+    setExistente(null);
+    setSobreEscribir(false);
   };
 
   const buscar = async () => {
@@ -87,7 +109,7 @@ export default function FormularioAsistencia({ etiqueta }: { etiqueta: string })
   };
 
   /** Al confirmar el nombre, se verifica que sea acomodador. */
-  const confirmar = async (elegido: Coincidencia) => {
+  const confirmar = async (elegido: { id: string; nombre: string }) => {
     setAviso("");
     setPersona(elegido);
     setBuscando(true);
@@ -109,7 +131,7 @@ export default function FormularioAsistencia({ etiqueta }: { etiqueta: string })
     }
   };
 
-  const enviar = async () => {
+  const enviar = async (sobreescribirAhora = false) => {
     if (!persona) return;
     setAviso("");
     const validado = validarAsistencia(datos);
@@ -119,18 +141,29 @@ export default function FormularioAsistencia({ etiqueta }: { etiqueta: string })
     }
     setErrores({});
     setEnviando(true);
+    const pisar = sobreescribirAhora || sobreescribir;
     try {
       const r = await fetch("/api/asistencia", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ participante_id: persona.id, ...validado.datos }),
+        body: JSON.stringify({
+          participante_id: persona.id,
+          ...validado.datos,
+          ...(pisar ? { sobreescribir: true } : {}),
+        }),
       });
       const respuesta = await r.json();
       if (!r.ok) {
+        if (respuesta.yaCargado) {
+          setExistente(respuesta.existente || null);
+          return;
+        }
         setAviso(respuesta.error || "No pudimos guardar la asistencia.");
         if (respuesta.errores) setErrores(respuesta.errores);
         return;
       }
+      setExistente(null);
+      setSobreEscribir(false);
       setRegistrado(validado.datos);
       setPaso("enviado");
     } catch {
@@ -159,6 +192,42 @@ export default function FormularioAsistencia({ etiqueta }: { etiqueta: string })
           <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-rojo/30 bg-rojo/5 px-4 py-3 text-sm text-rojo">
             <AlertCircle size={17} className="mt-0.5 shrink-0" />
             <p className="font-semibold">{aviso}</p>
+          </div>
+        )}
+
+        {existente && (
+          <div className="mb-5 rounded-xl border border-gold/40 bg-gold/10 px-4 py-3 text-sm">
+            <p className="flex items-start gap-2 font-semibold text-gold2">
+              <AlertCircle size={17} className="mt-0.5 shrink-0" />
+              Ya está cargada la asistencia del {fechaCorta(existente.fecha)}:
+              Auditorio {existente.auditorio ?? 0} · Zoom {existente.zoom ?? 0}.
+              No se suma.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Boton
+                onClick={() => {
+                  setExistente(null);
+                  void enviar(true);
+                }}
+                disabled={enviando}
+              >
+                Sobreescribir con estos datos
+              </Boton>
+              <Boton
+                variante="secundario"
+                onClick={() => {
+                  setDatos({
+                    fecha: existente.fecha,
+                    auditorio: existente.auditorio,
+                    zoom: existente.zoom,
+                  });
+                  setSobreEscribir(true);
+                  setExistente(null);
+                }}
+              >
+                Editar la existente
+              </Boton>
+            </div>
           </div>
         )}
 
@@ -248,13 +317,15 @@ export default function FormularioAsistencia({ etiqueta }: { etiqueta: string })
           <div className="space-y-6">
             <div className="flex items-center justify-between gap-3 rounded-xl border border-linea bg-tarjeta2 px-4 py-3">
               <span className="text-sm font-bold">{persona.nombre}</span>
-              <button
-                type="button"
-                onClick={reiniciar}
-                className="cursor-pointer text-xs font-semibold text-teal hover:underline"
-              >
-                Cambiar nombre
-              </button>
+              {!personaFija && (
+                <button
+                  type="button"
+                  onClick={reiniciar}
+                  className="cursor-pointer text-xs font-semibold text-teal hover:underline"
+                >
+                  Cambiar nombre
+                </button>
+              )}
             </div>
 
             <div className="space-y-4">
@@ -323,7 +394,7 @@ export default function FormularioAsistencia({ etiqueta }: { etiqueta: string })
                 </span>
               </div>
 
-              <Boton onClick={enviar} disabled={enviando} className="w-full py-3">
+              <Boton onClick={() => enviar()} disabled={enviando} className="w-full py-3">
                 {enviando ? (
                   <Loader2 size={17} className="animate-spin" />
                 ) : (
@@ -363,9 +434,11 @@ export default function FormularioAsistencia({ etiqueta }: { etiqueta: string })
               >
                 <CalendarDays size={16} /> Cargar otro día
               </Boton>
-              <Boton variante="fantasma" onClick={reiniciar}>
-                Cargar la asistencia de otro acomodador
-              </Boton>
+              {!personaFija && (
+                <Boton variante="fantasma" onClick={reiniciar}>
+                  Cargar la asistencia de otro acomodador
+                </Boton>
+              )}
             </div>
           </div>
         )}
