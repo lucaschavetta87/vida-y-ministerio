@@ -192,13 +192,13 @@ export function puedeEntrar(
   const base = "/" + ruta.split("/").filter(Boolean)[0];
   if (sesion.admin) return true;
   if (ruta.startsWith("/usuarios")) return false; // solo la cuenta principal
-  // Los acomodadores entran solo a la asistencia de Secretaría (no a informes).
+  // Los acomodadores entran solo a la asistencia de Secretaría.
   if (
     base === "/secretaria" &&
     sesion.permisos.includes("asistencia") &&
     !sesion.permisos.includes("secretaria")
   ) {
-    return !ruta.startsWith("/secretaria/informes");
+    return ruta === "/secretaria" || ruta.startsWith("/secretaria/asistencias");
   }
   // usuarios personales: respetar permisos asignados
   if (sesion.participanteId) {

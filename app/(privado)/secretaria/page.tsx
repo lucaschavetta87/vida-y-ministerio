@@ -12,12 +12,14 @@ import {
   Lock,
   LockOpen,
   Pencil,
+  Phone,
   Search,
   Users,
 } from "lucide-react";
 import EditorInforme from "@/components/EditorInforme";
 import ModalActividad from "@/components/ModalActividad";
 import SecretariaAsistencias from "@/components/SecretariaAsistencias";
+import ContactosEmergencia from "@/components/ContactosEmergencia";
 import { Boton, Campo, Etiqueta, Input, Panel, Select, Titulo } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
@@ -104,7 +106,7 @@ export default function PaginaSecretaria() {
   const [errorCarga, setErrorCarga] = useState("");
   const [editando, setEditando] = useState<Editando | null>(null);
   const [filtro, setFiltro] = useState("");
-  const [pestana, setPestana] = useState<"informes" | "asistencias" | "grupos">("informes");
+  const [pestana, setPestana] = useState<"informes" | "asistencias" | "grupos" | "contactos">("informes");
   const [grupos, setGrupos] = useState<{ numero: number; superintendente_id: string | null; auxiliar_id: string | null }[]>([]);
   /** Persona cuyo año de servicio se está viendo en el modal. */
   const [viendo, setViendo] = useState<Participante | null>(null);
@@ -355,6 +357,7 @@ export default function PaginaSecretaria() {
           { valor: "informes", texto: "Informes", Icono: ClipboardList },
           { valor: "asistencias", texto: "Asistencias a las reuniones", Icono: Users },
           { valor: "grupos", texto: "Grupos", Icono: Users },
+          { valor: "contactos", texto: "Contactos de emergencia", Icono: Phone },
         ] as const
       ).map(({ valor, texto, Icono }) => (
         <button
@@ -476,6 +479,17 @@ export default function PaginaSecretaria() {
             })}
           </div>
         </div>
+      </div>
+    );
+  }
+
+  /* ---------------- pestaña contactos de emergencia ---------------- */
+  if (pestana === "contactos") {
+    return (
+      <div>
+        <Titulo>Secretaría</Titulo>
+        {tabs}
+        <ContactosEmergencia />
       </div>
     );
   }
