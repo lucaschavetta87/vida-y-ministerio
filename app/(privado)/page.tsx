@@ -1,5 +1,13 @@
 import Link from "next/link";
-import { CalendarDays, ClipboardList, Wrench, Users } from "lucide-react";
+import {
+  CalendarDays,
+  ClipboardList,
+  KeyRound,
+  MapPin,
+  Users,
+  UsersRound,
+  Wrench,
+} from "lucide-react";
 import { cookies } from "next/headers";
 import { SESSION_COOKIE, leerToken, puedeEntrar } from "@/lib/auth";
 import LoginForm from "@/components/LoginForm";
@@ -34,6 +42,27 @@ const tarjetas = [
     titulo: "Secretaría",
     texto: "Los informes de actividad del mes: precursores, auxiliares y publicadores, con las horas, los estudios y las observaciones de cada uno.",
   },
+  {
+    href: "/servicio",
+    permiso: "servicio",
+    icono: MapPin,
+    titulo: "Servicio",
+    texto: "Territorios de la congregación, salidas al ministerio, predicación pública y territorios personales.",
+  },
+  {
+    href: "/grupos",
+    permiso: "grupos",
+    icono: UsersRound,
+    titulo: "Grupos de Predicación",
+    texto: "Los grupos 1 a 6 con su superintendente y auxiliar, y los integrantes de cada uno.",
+  },
+  {
+    href: "/mi-espacio",
+    permiso: null,
+    icono: KeyRound,
+    titulo: "Mi espacio",
+    texto: "Tus datos, tu informe del mes, tus próximas asignaciones y la reunión de esta semana.",
+  },
 ];
 
 export default async function Home() {
@@ -45,7 +74,12 @@ export default async function Home() {
   }
 
   // solo las partes a las que esta sesión tiene permiso
-  const visibles = tarjetas.filter((t) => puedeEntrar(sesion, t.href));
+  // (Mi espacio es para todos, menos la cuenta admin sin persona vinculada)
+  const visibles = tarjetas.filter((t) =>
+    t.href === "/mi-espacio"
+      ? Boolean(sesion.participanteId)
+      : puedeEntrar(sesion, t.href),
+  );
 
   return (
     <div>
