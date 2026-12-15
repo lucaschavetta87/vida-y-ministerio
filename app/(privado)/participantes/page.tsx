@@ -291,6 +291,8 @@ export default function PaginaParticipantes() {
        anio_servicio_inicio: datos.anio_servicio_inicio ?? anioServicioActual(),
        contacto_emergencia_nombre: datos.contacto_emergencia_nombre || null,
        contacto_emergencia_telefono: datos.contacto_emergencia_telefono || null,
+       familiares: datos.familiares || null,
+       necesidades_especiales: datos.necesidades_especiales || null,
        tipo_bautizado: datos.tipo_bautizado || "OTRAS_OVEJAS",
        grupo: datos.grupo ?? null,
        es_publicador: datos.es_publicador !== false,
@@ -309,7 +311,7 @@ export default function PaginaParticipantes() {
         error = reintento.error;
         if (!error)
           avisoColumnas =
-            "Faltan las columnas nuevas en la base (anios_bautizado, es_secretario, miembro_comite_asamblea, es_publicador, anio_servicio_inicio, contacto_emergencia_nombre, contacto_emergencia_telefono, tipo_bautizado, conductor_salidas_aprobado). Corre el SQL de migración.";
+            "Faltan las columnas nuevas en la base (anios_bautizado, es_secretario, miembro_comite_asamblea, es_publicador, anio_servicio_inicio, contacto_emergencia_nombre, contacto_emergencia_telefono, familiares, necesidades_especiales, tipo_bautizado, conductor_salidas_aprobado). Corre el SQL de migración.";
       }
       if (error) return traducir(error.message);
     } else {
@@ -328,7 +330,7 @@ export default function PaginaParticipantes() {
         error = reintento.error;
         if (!error)
           avisoColumnas =
-            "Faltan las columnas nuevas en la base (anios_bautizado, es_secretario, miembro_comite_asamblea, es_publicador, anio_servicio_inicio, contacto_emergencia_nombre, contacto_emergencia_telefono, tipo_bautizado, conductor_salidas_aprobado). Corre el SQL de migración.";
+            "Faltan las columnas nuevas en la base (anios_bautizado, es_secretario, miembro_comite_asamblea, es_publicador, anio_servicio_inicio, contacto_emergencia_nombre, contacto_emergencia_telefono, familiares, necesidades_especiales, tipo_bautizado, conductor_salidas_aprobado). Corre el SQL de migración.";
       }
       if (error) return traducir(error.message);
       if (!data) return "No se pudo guardar el participante.";
@@ -886,6 +888,8 @@ const COLUMNAS_NUEVAS = [
   "anio_servicio_inicio",
   "contacto_emergencia_nombre",
   "contacto_emergencia_telefono",
+  "familiares",
+  "necesidades_especiales",
   "tipo_bautizado",
   "conductor_salidas_aprobado",
   "grupo"

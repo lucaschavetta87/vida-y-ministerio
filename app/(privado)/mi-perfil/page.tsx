@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import EditorInforme from "@/components/EditorInforme";
-import { Boton, Campo, Input, Panel, Titulo } from "@/components/ui";
+import { Boton, Campo, Input, Panel, Textarea, Titulo } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
 import { mesAnterior, type Informe } from "@/lib/informes";
 import type { Participante } from "@/lib/tipos";
@@ -20,6 +20,8 @@ export default function MiPerfilPage() {
   const [estadoCivil, setEstadoCivil] = useState("");
   const [contactoNombre, setContactoNombre] = useState("");
   const [contactoTelefono, setContactoTelefono] = useState("");
+  const [familiares, setFamiliares] = useState("");
+  const [necesidadesEspeciales, setNecesidadesEspeciales] = useState("");
 
   const [mesInforme, setMesInforme] = useState(mesAnterior());
   const [informe, setInforme] = useState<Informe | null>(null);
@@ -41,6 +43,8 @@ export default function MiPerfilPage() {
           setEstadoCivil(p.estado_civil || "");
           setContactoNombre(p.contacto_emergencia_nombre || "");
           setContactoTelefono(p.contacto_emergencia_telefono || "");
+          setFamiliares(p.familiares || "");
+          setNecesidadesEspeciales(p.necesidades_especiales || "");
         }
         setCargando(false);
       });
@@ -96,6 +100,8 @@ export default function MiPerfilPage() {
         estado_civil: estadoCivil || null,
         contacto_emergencia_nombre: contactoNombre || null,
         contacto_emergencia_telefono: contactoTelefono || null,
+        familiares: familiares || null,
+        necesidades_especiales: necesidadesEspeciales || null,
         updated_at: new Date().toISOString(),
       })
       .eq("id", participante.id);
@@ -168,6 +174,25 @@ export default function MiPerfilPage() {
           </Campo>
           <Campo label="Teléfono de emergencia">
             <Input value={contactoTelefono} onChange={(e) => setContactoTelefono(e.target.value)} />
+          </Campo>
+          <Campo label="Familiares" hint="Nombres y teléfonos de familiares directos">
+            <Input
+              value={familiares}
+              onChange={(e) => setFamiliares(e.target.value)}
+              placeholder="Ej: María Pérez (esposa) 261 555 5555"
+            />
+          </Campo>
+          <Campo
+            label="Necesidades especiales"
+            hint="Salud, movilidad, medicación, alergias…"
+            className="md:col-span-2"
+          >
+            <Textarea
+              rows={3}
+              value={necesidadesEspeciales}
+              onChange={(e) => setNecesidadesEspeciales(e.target.value)}
+              placeholder="Ej: alergia a la penicilina; usa silla de ruedas."
+            />
           </Campo>
         </div>
         {error && <p className="mt-3 text-sm text-rojo">{error}</p>}

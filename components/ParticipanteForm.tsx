@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Check, Loader2, Save, X } from "lucide-react";
-import { Boton, Campo, Etiqueta, Input, Select } from "@/components/ui";
+import { Boton, Campo, Etiqueta, Input, Select, Textarea } from "@/components/ui";
 import ActividadDelAnio from "@/components/ActividadDelAnio";
 import {
   aniosCumplidos,
@@ -47,6 +47,8 @@ const nuevaFicha = (): Omit<Participante, "id"> & { id?: string } => ({
   anios_bautizado: null,
   contacto_emergencia_nombre: "",
   contacto_emergencia_telefono: "",
+  familiares: "",
+  necesidades_especiales: "",
   tipo_bautizado: "OTRAS_OVEJAS" as TipoBautizado,
   es_secretario: false,
   miembro_comite_asamblea: false,
@@ -354,6 +356,24 @@ export default function ParticipanteForm({
                     value={ficha.contacto_emergencia_telefono || ""}
                     onChange={(e) => set("contacto_emergencia_telefono", e.target.value)}
                     placeholder="Ej: 261 555 5555"
+                  />
+                </Campo>
+                <Campo label="Familiares" hint="Nombres y teléfonos de familiares directos">
+                  <Input
+                    value={ficha.familiares || ""}
+                    onChange={(e) => set("familiares", e.target.value)}
+                    placeholder="Ej: María Pérez (esposa) 261 555 5555"
+                  />
+                </Campo>
+                <Campo
+                  label="Necesidades especiales"
+                  hint="Salud, movilidad, medicación, alergias…"
+                >
+                  <Textarea
+                    rows={2}
+                    value={ficha.necesidades_especiales || ""}
+                    onChange={(e) => set("necesidades_especiales", e.target.value)}
+                    placeholder="Ej: alergia a la penicilina; usa silla de ruedas."
                   />
                 </Campo>
               </div>

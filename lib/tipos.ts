@@ -55,6 +55,10 @@ export interface Participante {
   contacto_emergencia_nombre?: string | null;
   /** Teléfono del contacto de emergencia. */
   contacto_emergencia_telefono?: string | null;
+  /** Familiares de la persona (para emergencias). */
+  familiares?: string | null;
+  /** Necesidades especiales: salud, movilidad, medicación... */
+  necesidades_especiales?: string | null;
   /** Para el S-21: si está ungido o es de las otras ovejas. */
   tipo_bautizado?: TipoBautizado | null;
   es_secretario?: boolean;
